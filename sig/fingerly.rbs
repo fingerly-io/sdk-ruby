@@ -143,6 +143,7 @@ module Fingerly
     PROBE_ERRORS: String
     CUSTOM_ROOT_CA: String
     SECONDARY_USER_PROFILE: String
+    PRIVATE_PROFILE: String
     DATACENTER_PROXY: String
     VPN: String
     IP_BLOCKLIST: String
