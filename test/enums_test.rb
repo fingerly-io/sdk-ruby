@@ -23,6 +23,7 @@ class EnumsTest < Minitest::Test
       attestation_missing attestation_downgrade repeated_reinstall device_activity_high
       device_activity_very_high play_device_integrity_failed play_app_unrecognized
       attestation_failed report_incomplete probe_errors custom_root_ca secondary_user_profile
+      private_profile
       datacenter_proxy vpn ip_blocklist ip_reputation network_anomaly location_spoofing
       ios_simulator android_emulator jailbroken_device rooted_device cloned_app
       frida_detected browser_tampering bot incognito_mode
