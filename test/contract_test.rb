@@ -263,7 +263,7 @@ class ContractTest < Minitest::Test
       "suspect_score" => 72,
       "suspect_level" => "high",
       "triggers" => Fingerly::EventTrigger::V3_SIGNALS.map do |sig|
-        { "signal" => sig, "group" => sig, "weight" => 15, "confidence" => "high" }
+        { "signal" => sig, "weight" => 15, "confidence" => "high" }
       end,
       "has_document" => false
     )
@@ -275,7 +275,6 @@ class ContractTest < Minitest::Test
       assert_equal "unavailable", event.state
       assert_equal "enrichment_unavailable", event.reason
       assert_equal Fingerly::EventTrigger::V3_SIGNALS, event.triggers.map(&:signal)
-      assert_equal Fingerly::EventTrigger::V3_SIGNALS, event.triggers.map(&:group)
     end
   end
 

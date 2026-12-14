@@ -344,7 +344,6 @@ module Fingerly
     V3_SIGNALS: Array[String]
 
     attr_reader signal: String?
-    attr_reader group: String?
     attr_reader weight: Integer
     attr_reader confidence: String?
 

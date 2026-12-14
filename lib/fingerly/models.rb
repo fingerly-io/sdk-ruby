@@ -35,11 +35,10 @@ module Fingerly
       SIGNAL_SECONDARY_USER_PROFILE
     ].freeze
 
-    # @return [String, nil] the signal or signal group, such as +vpn+ or
-    #   +attestation_failed+; see {Signal}
+    # @return [String, nil] the signal group, such as +vpn+ or
+    #   +attestation_failed+; the individual detectors are in the archived
+    #   document's +risk.triggers+; see {Signal}
     attr_reader :signal
-    # @return [String, nil] optional group identifier when returned alongside a raw signal
-    attr_reader :group
     # @return [Integer] the group's combined weight in this score
     attr_reader :weight
     # @return [String, nil] +low+, +medium+ or +high+; see {Confidence}
@@ -48,7 +47,6 @@ module Fingerly
     # @api private
     def initialize(payload)
       @signal = Models.string(payload["signal"])
-      @group = Models.string(payload["group"])
       @weight = payload["weight"].is_a?(Integer) ? payload["weight"] : 0
       @confidence = Models.string(payload["confidence"])
       freeze
