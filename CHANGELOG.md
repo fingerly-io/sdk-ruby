@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.4
+
+- Names the `private_recurrence` signal, in the `incognito_mode` group: private
+  visits that look alike keep coming back more often than usual.
+
 ## 0.5.3
 
 - `EventTrigger#group` is removed: event reads never send it, so it was
