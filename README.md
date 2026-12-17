@@ -204,7 +204,7 @@ missing from the module's frozen `ALL` array.
 | `Fingerly::Platform` | `Event#platform` | `WEB`, `ANDROID`, `IOS` |
 | `Fingerly::AnonymityNetwork` | `Event#anonymity_network` | `TOR`, `RELAY`, `VPN`, `PROXY`, `HOSTING` |
 | `Fingerly::SdkPlatform` | `Event#sdk_platform` | `WEB`, `IOS`, `ANDROID`, `REACT_NATIVE_IOS`, `REACT_NATIVE_ANDROID`, `FLUTTER_IOS`, `FLUTTER_ANDROID`, `LYNX_IOS`, `LYNX_ANDROID` |
-| `Fingerly::Browser` | `Event#agent`, which names apps, crawlers, AI agents and tools too, so keep a default branch | `BRAVE`, `CHROME`, `DUCKDUCKGO`, `EDGE`, `FIREFOX`, `OPERA`, `SAFARI`, `SAMSUNG_INTERNET`, `VIVALDI`, `YANDEX_BROWSER` |
+| `Fingerly::Browser` | `Event#agent`, which names apps, crawlers, AI agents and tools too, so keep a default branch | `BRAVE`, `CHROME`, `DUCKDUCKGO`, `EDGE`, `FIREFOX`, `OPERA`, `SAFARI`, `SAMSUNG_INTERNET`, `TOR_BROWSER`, `VIVALDI`, `YANDEX_BROWSER` |
 | `Fingerly::OperatingSystem` | `Event#os` | `ANDROID`, `CHROMEOS`, `IOS`, `LINUX`, `MACOS`, `WINDOWS` |
 | `Fingerly::DeviceKind` | `Event#device_kind` | `DESKTOP`, `MOBILE`, `TABLET`, `SERVER` |
 | `Fingerly::VisitorKind` | `Event#visitor_kind`, `events.list(kind:)`, `AgentSighting#visitor_kind` | `HUMAN`, `AI_BOT`, `AUTOMATION`, `SEARCH_CRAWLER`, and `UNKNOWN` (only in an agent sightings answer: a request the server could not use) |

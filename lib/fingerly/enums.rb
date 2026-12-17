@@ -371,7 +371,7 @@ module Fingerly
     DUCKDUCKGO = "DuckDuckGo"
     # Edge.
     EDGE = "Edge"
-    # Firefox. Tor Browser presents itself as Firefox.
+    # Firefox, and Tor Browser on Android, which presents itself as Firefox.
     FIREFOX = "Firefox"
     # Opera.
     OPERA = "Opera"
@@ -379,14 +379,17 @@ module Fingerly
     SAFARI = "Safari"
     # Samsung Internet.
     SAMSUNG_INTERNET = "Samsung Internet"
+    # Tor Browser. Its version is that of the Firefox it is built on.
+    TOR_BROWSER = "Tor Browser"
+
     # Vivaldi, when its user lets it name itself.
     VIVALDI = "Vivaldi"
     # Yandex Browser.
     YANDEX_BROWSER = "Yandex Browser"
 
     ALL = [
-      BRAVE, CHROME, DUCKDUCKGO, EDGE, FIREFOX, OPERA, SAFARI, SAMSUNG_INTERNET, VIVALDI,
-      YANDEX_BROWSER
+      BRAVE, CHROME, DUCKDUCKGO, EDGE, FIREFOX, OPERA, SAFARI, SAMSUNG_INTERNET, TOR_BROWSER,
+      VIVALDI, YANDEX_BROWSER
     ].freeze
   end
 

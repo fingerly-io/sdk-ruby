@@ -270,6 +270,7 @@ module Fingerly
     OPERA: String
     SAFARI: String
     SAMSUNG_INTERNET: String
+    TOR_BROWSER: String
     VIVALDI: String
     YANDEX_BROWSER: String
     ALL: Array[String]

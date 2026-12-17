@@ -57,7 +57,7 @@ class EnumsTest < Minitest::Test
     Fingerly::AiVerificationResult => %w[pass fail not_attempted],
     Fingerly::Browser => [
       "Brave", "Chrome", "DuckDuckGo", "Edge", "Firefox", "Opera", "Safari",
-      "Samsung Internet", "Vivaldi", "Yandex Browser"
+      "Samsung Internet", "Tor Browser", "Vivaldi", "Yandex Browser"
     ],
     Fingerly::OperatingSystem => %w[
       Android ChromeOS iOS Linux macOS Windows
