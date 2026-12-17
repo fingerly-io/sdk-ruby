@@ -261,6 +261,83 @@ module Fingerly
     ALL: Array[String]
   end
 
+  module Browser
+    BRAVE: String
+    CHROME: String
+    DUCKDUCKGO: String
+    EDGE: String
+    FIREFOX: String
+    OPERA: String
+    SAFARI: String
+    SAMSUNG_INTERNET: String
+    VIVALDI: String
+    YANDEX_BROWSER: String
+    ALL: Array[String]
+  end
+
+  module OperatingSystem
+    ANDROID: String
+    CHROMEOS: String
+    IOS: String
+    LINUX: String
+    MACOS: String
+    WINDOWS: String
+    ALL: Array[String]
+  end
+
+  module SdkPlatform
+    WEB: String
+    IOS: String
+    ANDROID: String
+    REACT_NATIVE_IOS: String
+    REACT_NATIVE_ANDROID: String
+    FLUTTER_IOS: String
+    FLUTTER_ANDROID: String
+    LYNX_IOS: String
+    LYNX_ANDROID: String
+    ALL: Array[String]
+  end
+
+  module RiskSource
+    KEY: String
+    ORGANIZATION: String
+    DEFAULT: String
+    ALL: Array[String]
+  end
+
+  module RefusalReason
+    EXPIRED_KEY: String
+    REVOKED_KEY: String
+    ORIGIN_NOT_ALLOWED: String
+    SECRET_KEY_IN_APP: String
+    APP_NOT_CONFIGURED: String
+    APP_NOT_ALLOWED: String
+    ORGANIZATION_SUSPENDED: String
+    BILLING_BLOCKED: String
+    NO_CREDIT: String
+    RATE_LIMITED: String
+    ALL: Array[String]
+  end
+
+  module RateLimitScope
+    KEY: String
+    ORGANIZATION: String
+    ORGANIZATION_NONPRODUCTION: String
+    ORGANIZATION_RESERVE: String
+    PROJECT_SHARE: String
+    ADDRESS: String
+    DAILY: String
+    ALL: Array[String]
+  end
+
+  module BillingStatus
+    FREE: String
+    ACTIVE: String
+    PAST_DUE: String
+    BLOCKED: String
+    ALL: Array[String]
+  end
+
   module DeviceKind
     DESKTOP: String
     MOBILE: String

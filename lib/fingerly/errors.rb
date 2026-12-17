@@ -56,7 +56,7 @@ module Fingerly
 
     # The +Fingerly-RateLimit-Scope+ of a daily allowance: it resets at the
     # next UTC day.
-    RATE_LIMIT_SCOPE_DAILY = "daily"
+    RATE_LIMIT_SCOPE_DAILY = "daily" # The same string as RateLimitScope::DAILY.
 
     # @api private
     def initialize(status:, code: nil, details: nil, request_id: nil, retry_after: nil,

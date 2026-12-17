@@ -358,4 +358,164 @@ module Fingerly
 
     ALL = [PASS, FAIL, NOT_ATTEMPTED].freeze
   end
+
+  # The browsers {Event}'s +agent+ can name. That field also names apps,
+  # crawlers, AI agents and tools, so it is not a closed set: compare with
+  # these and let any other value through.
+  module Browser
+    # Brave.
+    BRAVE = "Brave"
+    # Chrome, and a browser that names itself nowhere, such as Vivaldi by default.
+    CHROME = "Chrome"
+    # DuckDuckGo.
+    DUCKDUCKGO = "DuckDuckGo"
+    # Edge.
+    EDGE = "Edge"
+    # Firefox. Tor Browser presents itself as Firefox.
+    FIREFOX = "Firefox"
+    # Opera.
+    OPERA = "Opera"
+    # Safari.
+    SAFARI = "Safari"
+    # Samsung Internet.
+    SAMSUNG_INTERNET = "Samsung Internet"
+    # Vivaldi, when its user lets it name itself.
+    VIVALDI = "Vivaldi"
+    # Yandex Browser.
+    YANDEX_BROWSER = "Yandex Browser"
+
+    ALL = [
+      BRAVE, CHROME, DUCKDUCKGO, EDGE, FIREFOX, OPERA, SAFARI, SAMSUNG_INTERNET, VIVALDI,
+      YANDEX_BROWSER
+    ].freeze
+  end
+
+  # The operating systems {Event}'s +os+ can name, without a release.
+  module OperatingSystem
+    # Android.
+    ANDROID = "Android"
+    # ChromeOS.
+    CHROMEOS = "ChromeOS"
+    # iOS and iPadOS.
+    IOS = "iOS"
+    # Linux.
+    LINUX = "Linux"
+    # macOS. An iPad asking for desktop sites also says macOS.
+    MACOS = "macOS"
+    # Windows.
+    WINDOWS = "Windows"
+
+    ALL = [ANDROID, CHROMEOS, IOS, LINUX, MACOS, WINDOWS].freeze
+  end
+
+  # The SDKs {Event}'s +sdk_platform+ can name. It is finer than the scoring
+  # profile in +platform+: a Flutter app on iOS is scored as iOS.
+  module SdkPlatform
+    # The browser SDK, and the framework packages built on it.
+    WEB = "web"
+    # The iOS SDK.
+    IOS = "ios"
+    # The Android SDK.
+    ANDROID = "android"
+    # React Native on iOS.
+    REACT_NATIVE_IOS = "react-native-ios"
+    # React Native on Android.
+    REACT_NATIVE_ANDROID = "react-native-android"
+    # Flutter on iOS.
+    FLUTTER_IOS = "flutter-ios"
+    # Flutter on Android.
+    FLUTTER_ANDROID = "flutter-android"
+    # Lynx on iOS.
+    LYNX_IOS = "lynx-ios"
+    # Lynx on Android.
+    LYNX_ANDROID = "lynx-android"
+
+    ALL = [
+      WEB, IOS, ANDROID, REACT_NATIVE_IOS, REACT_NATIVE_ANDROID, FLUTTER_IOS, FLUTTER_ANDROID,
+      LYNX_IOS, LYNX_ANDROID
+    ].freeze
+  end
+
+  # Which risk profile scored an event: the +source+ of an archived document's
+  # +risk+.
+  module RiskSource
+    # The SDK key's own profile.
+    KEY = "key"
+    # The organization's profile.
+    ORGANIZATION = "organization"
+    # The weights the platform ships with.
+    DEFAULT = "default"
+
+    ALL = [KEY, ORGANIZATION, DEFAULT].freeze
+  end
+
+  # Why identify requests were refused: the +reason+ of an
+  # +identification.refused+ webhook.
+  module RefusalReason
+    # The key has expired.
+    EXPIRED_KEY = "expired_key"
+    # The key was revoked.
+    REVOKED_KEY = "revoked_key"
+    # The site is not among the key's allowed origins.
+    ORIGIN_NOT_ALLOWED = "origin_not_allowed"
+    # A secret key was sent from a mobile app.
+    SECRET_KEY_IN_APP = "secret_key_in_app"
+    # The production key names no app for the platform.
+    APP_NOT_CONFIGURED = "app_not_configured"
+    # The app is not among the key's allowed apps.
+    APP_NOT_ALLOWED = "app_not_allowed"
+    # The organization is suspended or closed.
+    ORGANIZATION_SUSPENDED = "organization_suspended"
+    # Billing is blocked.
+    BILLING_BLOCKED = "billing_blocked"
+    # The organization is out of credit.
+    NO_CREDIT = "no_credit"
+    # A rate limit was exceeded; +scope+ says which.
+    RATE_LIMITED = "rate_limited"
+
+    ALL = [
+      EXPIRED_KEY, REVOKED_KEY, ORIGIN_NOT_ALLOWED, SECRET_KEY_IN_APP, APP_NOT_CONFIGURED,
+      APP_NOT_ALLOWED, ORGANIZATION_SUSPENDED, BILLING_BLOCKED, NO_CREDIT, RATE_LIMITED
+    ].freeze
+  end
+
+  # Which limit refused a request: {APIError}'s +rate_limit_scope+, and the
+  # +scope+ of an +identification.refused+ webhook for +rate_limited+.
+  module RateLimitScope
+    # The key's own limit.
+    KEY = "key"
+    # The organization's limit.
+    ORGANIZATION = "organization"
+    # The organization's limit on staging and development traffic together.
+    ORGANIZATION_NONPRODUCTION = "organization_nonproduction"
+    # The share of the organization's limit that is kept for production.
+    ORGANIZATION_RESERVE = "organization_reserve"
+    # The project's share of the organization's limit.
+    PROJECT_SHARE = "project_share"
+    # One visitor address sending too fast with a public key.
+    ADDRESS = "address"
+    # The organization's daily allowance, renewed at the next UTC day. Only
+    # agent sightings have one.
+    DAILY = "daily"
+
+    ALL = [
+      KEY, ORGANIZATION, ORGANIZATION_NONPRODUCTION, ORGANIZATION_RESERVE, PROJECT_SHARE,
+      ADDRESS, DAILY
+    ].freeze
+  end
+
+  # An organization's billing status: +previous_status+ and +current_status+
+  # of a +billing.status_changed+ webhook.
+  module BillingStatus
+    # No payment method on file. Traffic is paid from credit.
+    FREE = "free"
+    # A payment method is on file.
+    ACTIVE = "active"
+    # A payment failed. Traffic is still accepted.
+    PAST_DUE = "past_due"
+    # Identify requests are refused.
+    BLOCKED = "blocked"
+
+    ALL = [FREE, ACTIVE, PAST_DUE, BLOCKED].freeze
+  end
 end

@@ -54,7 +54,33 @@ class EnumsTest < Minitest::Test
     Fingerly::AiPurpose => %w[training search user_fetch agent],
     Fingerly::AiRuntime => %w[provider_cloud hosted_browser user_device],
     Fingerly::AiVerificationMethod => %w[signature ip_list reverse_dns none],
-    Fingerly::AiVerificationResult => %w[pass fail not_attempted]
+    Fingerly::AiVerificationResult => %w[pass fail not_attempted],
+    Fingerly::Browser => [
+      "Brave", "Chrome", "DuckDuckGo", "Edge", "Firefox", "Opera", "Safari",
+      "Samsung Internet", "Vivaldi", "Yandex Browser"
+    ],
+    Fingerly::OperatingSystem => %w[
+      Android ChromeOS iOS Linux macOS Windows
+    ],
+    Fingerly::SdkPlatform => %w[
+      web ios android react-native-ios react-native-android flutter-ios
+      flutter-android lynx-ios lynx-android
+    ],
+    Fingerly::RiskSource => %w[
+      key organization default
+    ],
+    Fingerly::RefusalReason => %w[
+      expired_key revoked_key origin_not_allowed secret_key_in_app
+      app_not_configured app_not_allowed organization_suspended billing_blocked
+      no_credit rate_limited
+    ],
+    Fingerly::RateLimitScope => %w[
+      key organization organization_nonproduction organization_reserve
+      project_share address daily
+    ],
+    Fingerly::BillingStatus => %w[
+      free active past_due blocked
+    ]
   }.freeze
 
   def test_every_module_lists_exactly_the_server_values_in_order
@@ -72,12 +98,12 @@ class EnumsTest < Minitest::Test
     end
   end
 
-  # The name is the value, upper-cased with dots as underscores, so a reader
+  # The name is the value, upper-cased with dots, hyphens and spaces as underscores, so a reader
   # can write the constant for any wire string they see.
   def test_each_name_spells_its_value
     EXPECTED.each_key do |mod|
       (mod.constants - %i[ALL OK]).each do |name|
-        assert_equal name.to_s, mod.const_get(name).upcase.tr(".", "_"), "#{mod}::#{name}"
+        assert_equal name.to_s, mod.const_get(name).upcase.tr(".\\- ", "_"), "#{mod}::#{name}"
       end
     end
   end
