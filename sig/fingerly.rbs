@@ -109,6 +109,7 @@ module Fingerly
     BOGON_IP: String
     ANYCAST_IP: String
     INCOGNITO: String
+    PRIVATE_RECURRENCE: String
     BAD_BOT: String
     AI_SPOOFED: String
     AUTOMATION: String
