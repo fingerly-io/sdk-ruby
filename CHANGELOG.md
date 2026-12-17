@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- Names every fixed value that had no constant yet: `Browser`,
+  `OperatingSystem`, `SdkPlatform`, `RiskSource`, `RefusalReason`,
+  `RateLimitScope` and `BillingStatus`.
+- An event's agent names apps, crawlers, AI agents and tools as well as
+  browsers, so it stays a string: compare it with the browser constants and let
+  any other name through.
+
 ## 0.5.4
 
 - Names the `private_recurrence` signal, in the `incognito_mode` group: private

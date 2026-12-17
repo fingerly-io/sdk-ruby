@@ -36,7 +36,7 @@ device behind each session and scores how suspicious it is.
 2. **Install.** Add it to your `Gemfile`:
 
    ```ruby
-   gem "fingerly", "~> 0.5.4"
+   gem "fingerly", "~> 0.6.0"
    ```
 
 3. **Read an event.**
@@ -203,6 +203,9 @@ missing from the module's frozen `ALL` array.
 | `Fingerly::Environment` | `Event#environment` | `PRODUCTION`, `STAGING`, `DEVELOPMENT` |
 | `Fingerly::Platform` | `Event#platform` | `WEB`, `ANDROID`, `IOS` |
 | `Fingerly::AnonymityNetwork` | `Event#anonymity_network` | `TOR`, `RELAY`, `VPN`, `PROXY`, `HOSTING` |
+| `Fingerly::SdkPlatform` | `Event#sdk_platform` | `WEB`, `IOS`, `ANDROID`, `REACT_NATIVE_IOS`, `REACT_NATIVE_ANDROID`, `FLUTTER_IOS`, `FLUTTER_ANDROID`, `LYNX_IOS`, `LYNX_ANDROID` |
+| `Fingerly::Browser` | `Event#agent`, which names apps, crawlers, AI agents and tools too, so keep a default branch | `BRAVE`, `CHROME`, `DUCKDUCKGO`, `EDGE`, `FIREFOX`, `OPERA`, `SAFARI`, `SAMSUNG_INTERNET`, `VIVALDI`, `YANDEX_BROWSER` |
+| `Fingerly::OperatingSystem` | `Event#os` | `ANDROID`, `CHROMEOS`, `IOS`, `LINUX`, `MACOS`, `WINDOWS` |
 | `Fingerly::DeviceKind` | `Event#device_kind` | `DESKTOP`, `MOBILE`, `TABLET`, `SERVER` |
 | `Fingerly::VisitorKind` | `Event#visitor_kind`, `events.list(kind:)`, `AgentSighting#visitor_kind` | `HUMAN`, `AI_BOT`, `AUTOMATION`, `SEARCH_CRAWLER`, and `UNKNOWN` (only in an agent sightings answer: a request the server could not use) |
 | `Fingerly::AiPurpose` | `AiAgent#purpose`, `events.list(ai_purpose:)` | `TRAINING`, `SEARCH`, `USER_FETCH`, `AGENT` |
@@ -212,11 +215,15 @@ missing from the module's frozen `ALL` array.
 | `Fingerly::AttestationState` | `event.document["attestation"]["state"]` | `ATTESTED`, `NOT_ATTESTED`, `FAILED` |
 | `Fingerly::AttestationStatus` | `event.document["attestation"]["status"]` | `VERIFIED`, `INDETERMINATE`, `INVALID`, `ABSENT`, `UNCONFIGURED` |
 | `Fingerly::AttestSkippedReason` | `event.document["attestation"]["attest_skipped"]` | `NOT_OFFERED`, `UNSUPPORTED`, `CHALLENGE_UNAVAILABLE`, `KEY_ERROR`, `TIMEOUT`, `BACKOFF`, `INSTALL_UNAVAILABLE` |
+| `Fingerly::RefusalReason` | webhook `data["reason"]` of `identification.refused` | `EXPIRED_KEY`, `REVOKED_KEY`, `ORIGIN_NOT_ALLOWED`, `SECRET_KEY_IN_APP`, `APP_NOT_CONFIGURED`, `APP_NOT_ALLOWED`, `ORGANIZATION_SUSPENDED`, `BILLING_BLOCKED`, `NO_CREDIT`, `RATE_LIMITED` |
+| `Fingerly::RateLimitScope` | `APIError#rate_limit_scope`, and webhook `data["scope"]` of `identification.refused` | `KEY`, `ORGANIZATION`, `ORGANIZATION_NONPRODUCTION`, `ORGANIZATION_RESERVE`, `PROJECT_SHARE`, `ADDRESS`, `DAILY` |
+| `Fingerly::BillingStatus` | webhook `data["previous_status"]` and `data["current_status"]` of `billing.status_changed` | `FREE`, `ACTIVE`, `PAST_DUE`, `BLOCKED` |
+| `Fingerly::RiskSource` | `event.document["risk"]["source"]` | `KEY`, `ORGANIZATION`, `DEFAULT` |
 | `Fingerly::VerifyReason` | `EventVerification#reason` | `OK` (`""`) and the failures in [Verify a backend action](#verify-a-backend-action) |
 | `Fingerly::WebhookEventType` | `WebhookEvent#type` | see [Verify webhooks](#verify-webhooks) |
 | `Fingerly::WebhookEnvironment` | `WebhookEvent#environment` | `LIVE`, `TEST` |
 
-A constant's name is its value upper-cased, with `.` as `_` (`VerifyReason::OK` is `""`). Event reads report
+A constant's name is its value upper-cased, with `.`, `-` and spaces as `_` (`VerifyReason::OK` is `""`). Event reads report
 each trigger under its signal group (`Fingerly::Signal::VPN`), while
 `visitor.suspect` webhooks and the archived document's `risk.triggers` carry
 the detector (`Fingerly::Signal::VPN_PUBLIC`) with its group beside it. Inside
@@ -533,7 +540,7 @@ then sees a path that is not its own and answers `404`.
 | Origin or platform | Requests without either `Origin` or a validated native `X-Fingerly-SDK-Platform` header (`ios`, `android`, `react-native`, `react-native-ios`, `react-native-android`, `flutter`, `flutter-ios`, `flutter-android`, `lynx-ios`, `lynx-android`, `capacitor`, `kotlin-multiplatform`) are rejected locally with `400` (`missing_origin`), and `x-fingerly-origin` is never synthesized from `Host`, `Referer` or the request URL. A request is forwarded on one channel only: with an `Origin` the proxy sends `x-fingerly-origin` and drops the platform header, and without one it sends the validated platform. |
 | Body size | Bodies over 1 MiB get `413`, enforced while reading rather than after buffering. |
 | Forwarded headers | All incoming `x-fingerly-*`, `cookie` and `authorization` headers are stripped, restoring only a validated `x-fingerly-sdk-platform` (when there is no `Origin`) alongside `x-fingerly-host`, `idempotency-key`, `sec-fetch-*`, `sec-ch-ua-*` and the Web Bot Auth `signature`, `signature-input` and `signature-agent` (each dropped when over 4096 bytes). |
-| Proxy identity | The proxy reports itself upstream as `ruby/0.5.4` in `x-fingerly-proxy-version`, which the dashboard shows per proxy. |
+| Proxy identity | The proxy reports itself upstream as `ruby/0.6.0` in `x-fingerly-proxy-version`, which the dashboard shows per proxy. |
 | Fingerly unreachable | The visitor gets a gateway error rather than your application's `500`. |
 | Deadline passes | `504 Gateway timeout` when `timeout:` (5 seconds by default) passes. |
 | Any other upstream failure | `502 Bad gateway`, whether the connection was refused or reset, the name did not resolve, or the answer was malformed, cut short or over 4 MiB. Redirects are never followed, and an upstream redirect or a status outside `200` to `599` is answered `502` as well. |
