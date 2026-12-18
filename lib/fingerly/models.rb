@@ -57,7 +57,7 @@ module Fingerly
     end
   end
 
-  # How an {AiAgent}'s claimed identity was checked, and what that found.
+  # Whether an {AiAgent}'s claimed identity was confirmed, and by which check.
   #
   # The API always sends both values, so neither is ever nil.
   class AiVerification
@@ -85,16 +85,13 @@ module Fingerly
   # The AI agent behind an event whose +visitor_kind+ is
   # {VisitorKind::AI_BOT}.
   #
-  # The agent is named by a Web Bot Auth signature when the request carried
-  # one, otherwise by its user agent. {#verification} says how far that was
-  # checked: {AiVerificationMethod::SIGNATURE} (the operator's published key
-  # signed the request) or {AiVerificationMethod::IP_LIST} (the address is
-  # inside the operator's published ranges), with result
-  # {AiVerificationResult::PASS}, {AiVerificationResult::FAIL} (the name was
-  # borrowed), or {AiVerificationResult::NOT_ATTEMPTED} with method
-  # {AiVerificationMethod::NONE} (the operator publishes nothing to check
-  # against, or it could not be checked; the name is then only the client's
-  # claim). {#id}, {#provider}, {#purpose}, {#runtime} and the verification
+  # The {#verification} result is {AiVerificationResult::PASS} (confirmed to
+  # come from the operator it names), {AiVerificationResult::FAIL} (the name
+  # is borrowed: the request did not come from that operator) or
+  # {AiVerificationResult::NOT_ATTEMPTED} with method
+  # {AiVerificationMethod::NONE} (it could not be confirmed; the name is only
+  # the client's claim). Its method names which check confirmed it. {#id},
+  # {#provider}, {#purpose}, {#runtime} and the verification
   # values are plain strings, so a value the API adds later still reads.
   #
   # Code compares {#id} and {#provider}, never {#name}, {#provider_name} or the
@@ -127,10 +124,9 @@ module Fingerly
     # @return [String] +provider_cloud+, +hosted_browser+ or +user_device+;
     #   see {AiRuntime}
     attr_reader :runtime
-    # @return [Boolean] true when the agent named itself, in its user agent or
-    #   a signature
+    # @return [Boolean] true when the agent named itself
     attr_reader :declared
-    # @return [AiVerification] how the claimed identity was checked
+    # @return [AiVerification] whether the claimed identity was confirmed
     attr_reader :verification
 
     # The +ai+ object of an answer, or nil when the answer has none.
@@ -206,9 +202,8 @@ module Fingerly
     #   nil, and empty when nothing fired
     attr_reader :triggers
     # @return [AiAgent, nil] the AI agent behind the event, present only when
-    #   +visitor_kind+ is {VisitorKind::AI_BOT}. The agent is named by a Web
-    #   Bot Auth signature when the request carried one, otherwise by its user
-    #   agent; see {AiAgent#verification} for how far that was checked.
+    #   +visitor_kind+ is {VisitorKind::AI_BOT}; see {AiAgent#verification}
+    #   for whether its claim was confirmed.
     attr_reader :ai
     # @return [Hash, nil] an allow-listed view of the archived request, when
     #   one was kept: schema, request id, time, SDK, network, IP
@@ -524,7 +519,8 @@ module Fingerly
   # server: nothing is known yet, so serve the request as usual.
   class AgentSighting
     # @return [Integer] seconds this answer may be reused for the same user
-    #   agent, address and +Signature-Agent+; 0 for a signed request
+    #   agent, address and +Signature-Agent+; 0 for a request carrying
+    #   +Signature+ and +Signature-Input+
     attr_reader :ttl
     # @return [String] +human+, +ai_bot+, +automation+ or +search_crawler+;
     #   see {VisitorKind}. {VisitorKind::UNKNOWN}, with a ttl of 0, marks a

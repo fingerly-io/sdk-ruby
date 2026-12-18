@@ -194,7 +194,7 @@ module Fingerly
 
       private
 
-      # A Web Bot Auth header as received, or nil when absent, empty,
+      # A +Signature+ header as received, or nil when absent, empty,
       # whitespace only or over the limit as sent.
       def header(env, name)
         value = env[name]
@@ -204,8 +204,8 @@ module Fingerly
         sent.strip.empty? || sent.bytesize > MAX_HEADER_BYTES ? nil : value
       end
 
-      # The Host as sent, or nil when absent, empty or over the limit: it is
-      # only read to check a signature, so the request is still reported.
+      # The Host as sent, or nil when absent, empty or over the limit; the
+      # request is still reported without it.
       def bounded(host)
         return nil unless host.is_a?(String)
 

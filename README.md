@@ -135,17 +135,15 @@ with the agent's `id`, `name`, `provider`, `provider_name`, `purpose`,
 `runtime`, `declared?` and `verification` (`method`, `result`). Code compares
 `id` (a `Fingerly::AiAgentId`, such as `chatgpt-agent`) and `provider` (a
 `Fingerly::AiProvider`, such as `openai`); `name` (`ChatGPT agent`) and
-`provider_name` (`OpenAI`) are display text, never compared. The agent is named by a Web Bot Auth
-signature when the request carried one, otherwise by its user agent.
-`verification` says how far that was checked:
-`Fingerly::AiVerificationMethod::SIGNATURE` (the operator's published key
-signed the request) or `Fingerly::AiVerificationMethod::IP_LIST` (the address
-is inside the operator's published ranges), with result
-`Fingerly::AiVerificationResult::PASS`, `Fingerly::AiVerificationResult::FAIL`
-(the name was borrowed), or `Fingerly::AiVerificationResult::NOT_ATTEMPTED`
-with method `Fingerly::AiVerificationMethod::NONE` (the operator publishes
-nothing to check against, or it could not be checked; the name is then only
-the client's claim). `id` and `provider` are set exactly when `declared?` is
+`provider_name` (`OpenAI`) are display text, never compared.
+`verification.result` is `Fingerly::AiVerificationResult::PASS` (confirmed
+to come from the operator it names), `Fingerly::AiVerificationResult::FAIL`
+(the name is borrowed: the request did not come from that operator) or
+`Fingerly::AiVerificationResult::NOT_ATTEMPTED` with method
+`Fingerly::AiVerificationMethod::NONE` (it could not be confirmed; the name
+is only the client's claim). `verification.method` names which check
+confirmed it, such as `Fingerly::AiVerificationMethod::SIGNATURE` or
+`Fingerly::AiVerificationMethod::IP_LIST`. `id` and `provider` are set exactly when `declared?` is
 true; every other field of `event.ai` is always set, `verification` included,
 so `event.ai.verification.result` needs no nil check once `event.ai` is there;
 an answer whose `ai` lacks one raises `Fingerly::Error` when it is read.
@@ -560,7 +558,7 @@ then sees a path that is not its own and answers `404`.
 | Credentials upstream | Every request carries the proxy key as `X-Fingerly-Proxy-Key` and the caller's public key as `X-API-Key`, never a secret key. |
 | Origin or platform | Requests without either `Origin` or a validated native `X-Fingerly-SDK-Platform` header (`ios`, `android`, `react-native`, `react-native-ios`, `react-native-android`, `flutter`, `flutter-ios`, `flutter-android`, `lynx-ios`, `lynx-android`, `capacitor`, `kotlin-multiplatform`) are rejected locally with `400` (`missing_origin`), and `x-fingerly-origin` is never synthesized from `Host`, `Referer` or the request URL. A request is forwarded on one channel only: with an `Origin` the proxy sends `x-fingerly-origin` and drops the platform header, and without one it sends the validated platform. |
 | Body size | Bodies over 1 MiB get `413`, enforced while reading rather than after buffering. |
-| Forwarded headers | All incoming `x-fingerly-*`, `cookie` and `authorization` headers are stripped, restoring only a validated `x-fingerly-sdk-platform` (when there is no `Origin`) alongside `x-fingerly-host`, `idempotency-key`, `sec-fetch-*`, `sec-ch-ua-*` and the Web Bot Auth `signature`, `signature-input` and `signature-agent` (each dropped when over 4096 bytes). |
+| Forwarded headers | All incoming `x-fingerly-*`, `cookie` and `authorization` headers are stripped, restoring only a validated `x-fingerly-sdk-platform` (when there is no `Origin`) alongside `x-fingerly-host`, `idempotency-key`, `sec-fetch-*`, `sec-ch-ua-*`, `signature`, `signature-input` and `signature-agent` (each dropped when over 4096 bytes). |
 | Proxy identity | The proxy reports itself upstream as `ruby/0.7.0` in `x-fingerly-proxy-version`, which the dashboard shows per proxy. |
 | Fingerly unreachable | The visitor gets a gateway error rather than your application's `500`. |
 | Deadline passes | `504 Gateway timeout` when `timeout:` (5 seconds by default) passes. |
@@ -611,9 +609,10 @@ dashboard, and your code can ask for the answer.
 
 The SDK forwards raw input and remembers the answers; it never judges a user
 agent or an address itself. An AI agent's identity starts from what the
-request claims, and `answer.ai.verification` says how far that claim was
-checked: `PASS` means the operator's key or published ranges confirmed it,
-`FAIL` means the name was borrowed, and `NOT_ATTEMPTED` leaves it the
+request claims, and `answer.ai.verification` says whether that claim was
+confirmed: `PASS` means it comes from the operator it names, `FAIL` means
+the name is borrowed and the request did not come from that operator, and
+`NOT_ATTEMPTED` means it could not be confirmed, so the name is only the
 client's claim.
 
 Build one per process at start-up with a secret key and the same kind of
@@ -697,14 +696,14 @@ Rack middleware can call `SIGHTINGS.report(env)` itself after its response.
 
 | Sent for each request | Never sent, never logged |
 | --- | --- |
-| `User-Agent` as received (a value over 4096 bytes is not reported at all, and stays `UNKNOWN`), the address `client_ip` returned (a request without one is not reported), `Host` (left out when over 4096 bytes), the method (a request whose method is over 4096 bytes is not reported), the Web Bot Auth `Signature`, `Signature-Input` and `Signature-Agent` headers (each left out when over 4096 bytes), and how many times the same request was seen since the last report, at most 1,000,000. Values go as UTF-8, an invalid byte sequence as U+FFFD, and the limits count the bytes sent | The path, the query string, cookies, `Authorization`, any other header, the request body and your response |
+| `User-Agent` as received (a value over 4096 bytes is not reported at all, and stays `UNKNOWN`), the address `client_ip` returned (a request without one is not reported), `Host` (left out when over 4096 bytes), the method (a request whose method is over 4096 bytes is not reported), the `Signature`, `Signature-Input` and `Signature-Agent` headers (each left out when over 4096 bytes), and how many times the same request was seen since the last report, at most 1,000,000. Values go as UTF-8, an invalid byte sequence as U+FFFD, and the limits count the bytes sent | The path, the query string, cookies, `Authorization`, any other header, the request body and your response |
 
 ### Memory, flushing and failures
 
 | Rule | Behaviour |
 | --- | --- |
-| Answers remembered | At most `capacity:` (4096 by default; a larger value than 65536 is read as 65536), least recently used dropped first. A few hundred bytes each: about 1.5 MB at the default. Each expires after the `ttl` the server gave it; a signed request is never remembered, and a new `rules_version` drops them all. |
-| Pending reports | At most 1000, the batch being sent included. Repeats of one request fold into one item with a count, signed requests excepted. When full, a new request is not reported and stays `UNKNOWN`; `dropped_count` counts them. |
+| Answers remembered | At most `capacity:` (4096 by default; a larger value than 65536 is read as 65536), least recently used dropped first. A few hundred bytes each: about 1.5 MB at the default. Each expires after the `ttl` the server gave it; a request carrying `Signature` and `Signature-Input` is never remembered, and a new `rules_version` drops them all. |
+| Pending reports | At most 1000, the batch being sent included. Repeats of one request fold into one item with a count, except requests carrying `Signature` and `Signature-Input`. When full, a new request is not reported and stays `UNKNOWN`; `dropped_count` counts them. |
 | Flushing | One background thread per process sends up to 200 items when 200 are pending, when their fields reach 64 KiB, or 2 seconds after the oldest, one flush at a time, each within 5 seconds. A forked worker starts its own thread and reports only its own requests. |
 | `429` | The batch is kept and nothing is sent until `Retry-After` has passed, or the next UTC day for the daily allowance: at least 1 second and at most 24 hours, whatever `Retry-After` said. |
 | `401` / `403` | The batch is dropped, nothing is sent for 60 seconds, and the refused key is logged at most once a minute. |

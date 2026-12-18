@@ -56,7 +56,7 @@
   out from one background thread, never from a request, and every failure
   leaves requests served as usual. `fingerly.agents.report_sightings` is the
   call underneath.
-- The proxy forwards the Web Bot Auth `Signature`, `Signature-Input` and
+- The proxy forwards the `Signature`, `Signature-Input` and
   `Signature-Agent` headers, each up to 4096 bytes.
 - `APIError#rate_limit_scope` names the limit behind a `429`.
 - Every field of `Fingerly::AiAgent` and `Fingerly::AiVerification` is now
@@ -84,7 +84,8 @@
 - Agent sightings measure every limit on the value as sent, UTF-8 with an
   invalid byte sequence as U+FFFD, so no report can carry a field the API
   refuses: a user agent or method over 4096 bytes is not reported, and a
-  Web Bot Auth header or `Host` over 4096 bytes is left out.
+  `Signature`, `Signature-Input`, `Signature-Agent` or `Host` header over
+  4096 bytes is left out.
 - `Fingerly::VisitorKind::UNKNOWN` names the answer for a reported request
   the server could not use. It comes with a `ttl` of 0, so it is never
   remembered and that request stays `UNKNOWN`; the rest of the batch is

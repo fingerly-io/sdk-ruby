@@ -117,13 +117,13 @@ module Fingerly
       sec-ch-ua sec-ch-ua-mobile sec-ch-ua-platform
     ].freeze
 
-    # Web Bot Auth headers an AI agent's browser signs the request with,
+    # The +Signature+, +Signature-Input+ and +Signature-Agent+ headers,
     # forwarded when present, header-safe and at most
     # +MAX_SIGNATURE_HEADER_BYTES+. The API ignores a longer one, so it is
     # dropped here rather than refused.
     SIGNATURE_HEADERS = %w[signature signature-input signature-agent].freeze
 
-    # The longest Web Bot Auth header value forwarded, in bytes.
+    # The longest +Signature+ header value forwarded, in bytes.
     MAX_SIGNATURE_HEADER_BYTES = 4096
 
     # Upstream statuses that can be relayed; 3xx inside this range is not.

@@ -467,29 +467,29 @@ module Fingerly
     ALL = [PROVIDER_CLOUD, HOSTED_BROWSER, USER_DEVICE].freeze
   end
 
-  # How an AI agent's claimed identity was checked: {AiVerification}'s
+  # Which check confirmed an AI agent's claimed identity: {AiVerification}'s
   # +method+. The API can add values, so keep an +else+ branch.
   module AiVerificationMethod
-    # A signed request.
+    # Confirmed by the +signature+ check.
     SIGNATURE = "signature"
-    # The operator's published address ranges.
+    # Confirmed by the +ip_list+ check.
     IP_LIST = "ip_list"
-    # A reverse lookup confirmed forward.
+    # Confirmed by the +reverse_dns+ check.
     REVERSE_DNS = "reverse_dns"
-    # No check was made.
+    # Not confirmed.
     NONE = "none"
 
     ALL = [SIGNATURE, IP_LIST, REVERSE_DNS, NONE].freeze
   end
 
-  # What checking an AI agent's identity found: {AiVerification}'s +result+.
-  # The API can add values, so keep an +else+ branch.
+  # Whether an AI agent's claimed identity was confirmed: {AiVerification}'s
+  # +result+. The API can add values, so keep an +else+ branch.
   module AiVerificationResult
-    # The claim held.
+    # Confirmed to come from the operator it names.
     PASS = "pass"
-    # The claim was checked and did not hold.
+    # The name is borrowed: the request did not come from that operator.
     FAIL = "fail"
-    # No check was made.
+    # It could not be confirmed; the name is only the client's claim.
     NOT_ATTEMPTED = "not_attempted"
 
     ALL = [PASS, FAIL, NOT_ATTEMPTED].freeze
