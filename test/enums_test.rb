@@ -52,6 +52,20 @@ class EnumsTest < Minitest::Test
     Fingerly::DeviceKind => %w[desktop mobile tablet server],
     Fingerly::VisitorKind => %w[human ai_bot automation search_crawler unknown],
     Fingerly::AiPurpose => %w[training search user_fetch agent],
+    Fingerly::AiAgentId => %w[
+      gptbot oai-searchbot chatgpt-user chatgpt-agent claude-agent claude-user
+      claude-searchbot claudebot claude-web anthropic-ai google-agent
+      google-notebooklm gemini-deep-research google-cloudvertexbot
+      perplexity-user perplexitybot meta-externalfetcher meta-externalagent
+      meta-webindexer amzn-user amzn-searchbot amazonbot mistralai-user
+      duckassistbot bytespider ccbot youbot diffbot cohere-ai timpibot omgili
+      imagesiftbot ai2bot browserbase
+    ],
+    Fingerly::AiProvider => %w[
+      openai anthropic google perplexity meta amazon mistral-ai duckduckgo
+      bytedance common-crawl you-com diffbot cohere timpi webz-io imagesift
+      allen-institute-for-ai browserbase
+    ],
     Fingerly::AiRuntime => %w[provider_cloud hosted_browser user_device],
     Fingerly::AiVerificationMethod => %w[signature ip_list reverse_dns none],
     Fingerly::AiVerificationResult => %w[pass fail not_attempted],
@@ -87,6 +101,21 @@ class EnumsTest < Minitest::Test
     EXPECTED.each do |mod, values|
       assert_equal values, mod::ALL, "#{mod}::ALL"
     end
+  end
+
+  # The contract declares the AI agent and provider sets as enums, so the
+  # constants are checked against the server's document as well as the lists
+  # above: an agent the server adds turns this red until it has a constant.
+  def test_ai_agent_and_provider_sets_match_the_contract
+    openapi = JSON.parse(File.read(File.join(Fixtures::DIR, "openapi.json")))
+    ai = openapi.dig("components", "schemas", "AIAgentOut", "properties")
+    parameters = openapi.dig("paths", "/api/v1/events", "get", "parameters")
+                        .to_h { |parameter| [parameter["name"], parameter.dig("schema", "enum")] }
+
+    assert_equal ai.dig("id", "enum"), Fingerly::AiAgentId::ALL
+    assert_equal ai.dig("provider", "enum"), Fingerly::AiProvider::ALL
+    assert_equal parameters.fetch("ai_agent"), Fingerly::AiAgentId::ALL
+    assert_equal parameters.fetch("ai_provider"), Fingerly::AiProvider::ALL
   end
 
   def test_all_holds_every_constant_once

@@ -94,18 +94,33 @@ module Fingerly
   # borrowed), or {AiVerificationResult::NOT_ATTEMPTED} with method
   # {AiVerificationMethod::NONE} (the operator publishes nothing to check
   # against, or it could not be checked; the name is then only the client's
-  # claim). {#purpose}, {#runtime} and the verification values are plain
-  # strings, so a value the API adds later still reads.
+  # claim). {#id}, {#provider}, {#purpose}, {#runtime} and the verification
+  # values are plain strings, so a value the API adds later still reads.
   #
-  # The API sends every field of it, so none is ever nil: an answer without
-  # one raises {Error} when it is read, never later in your code.
+  # Code compares {#id} and {#provider}, never {#name}, {#provider_name} or the
+  # event's +agent+, which are display text. {#id} names a claim, so a decision
+  # to let one agent in also checks the verification result:
+  #
+  #   ai.id == Fingerly::AiAgentId::CHATGPT_AGENT &&
+  #     ai.verification.result == Fingerly::AiVerificationResult::PASS
+  #
+  # {#id} and {#provider} are present exactly when the agent is {#declared?};
+  # every other field is always sent, so it is never nil: an answer without one
+  # raises {Error} when it is read, never later in your code.
   class AiAgent
+    # @return [String, nil] the agent, such as +chatgpt-agent+ or
+    #   +claude-user+; see {AiAgentId}. Present exactly when {#declared?}.
+    attr_reader :id
     # @return [String] the agent as its operator names it, such as
-    #   +ChatGPT-User+ or +Claude-User+
+    #   +ChatGPT agent+ or +Claude-User+; display text, never compared
     attr_reader :name
-    # @return [String] the company that operates it, such as +OpenAI+,
-    #   +Anthropic+ or +Google+
+    # @return [String, nil] the company that operates it, such as +openai+,
+    #   +anthropic+ or +google+; see {AiProvider}. Present exactly when
+    #   {#declared?}.
     attr_reader :provider
+    # @return [String] the company's name, such as +OpenAI+; display text,
+    #   never compared
+    attr_reader :provider_name
     # @return [String] +training+, +search+, +user_fetch+ or +agent+; see
     #   {AiPurpose}
     attr_reader :purpose
@@ -133,8 +148,10 @@ module Fingerly
     # @api private
     # @raise [Error] if a field is missing or of another type
     def initialize(payload)
+      @id = Models.optional_string(payload, "id", "AI agent")
       @name = Models.required_string(payload, "name", "AI agent")
-      @provider = Models.required_string(payload, "provider", "AI agent")
+      @provider = Models.optional_string(payload, "provider", "AI agent")
+      @provider_name = Models.required_string(payload, "provider_name", "AI agent")
       @purpose = Models.required_string(payload, "purpose", "AI agent")
       @runtime = Models.required_string(payload, "runtime", "AI agent")
       declared = payload["declared"]
@@ -155,7 +172,7 @@ module Fingerly
     def declared? = declared
 
     def inspect
-      "#<Fingerly::AiAgent name=#{name.inspect} provider=#{provider.inspect} " \
+      "#<Fingerly::AiAgent id=#{id.inspect} provider=#{provider.inspect} " \
         "purpose=#{purpose.inspect}>"
     end
   end
@@ -604,6 +621,17 @@ module Fingerly
       return value if value.is_a?(String)
 
       raise Error, "Fingerly API returned an #{what} without a string #{name}"
+    end
+
+    # A string field the contract allows to be absent.
+    #
+    # @return [String, nil] the value, or nil when it is absent or null
+    # @raise [Error] if it is present but not a string
+    def optional_string(payload, name, what)
+      value = payload[name]
+      return value if value.nil? || value.is_a?(String)
+
+      raise Error, "Fingerly API returned an #{what} with a #{name} that is not a string"
     end
 
     # Reads an RFC 3339 timestamp into a Time.

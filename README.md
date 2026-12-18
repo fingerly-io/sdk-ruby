@@ -131,8 +131,11 @@ older server does not send it.
 
 `event.ai` is set only when `event.visitor_kind` is
 `Fingerly::VisitorKind::AI_BOT`, and `nil` otherwise: a `Fingerly::AiAgent`
-with the agent's `name`, `provider`, `purpose`, `runtime`, `declared?` and
-`verification` (`method`, `result`). The agent is named by a Web Bot Auth
+with the agent's `id`, `name`, `provider`, `provider_name`, `purpose`,
+`runtime`, `declared?` and `verification` (`method`, `result`). Code compares
+`id` (a `Fingerly::AiAgentId`, such as `chatgpt-agent`) and `provider` (a
+`Fingerly::AiProvider`, such as `openai`); `name` (`ChatGPT agent`) and
+`provider_name` (`OpenAI`) are display text, never compared. The agent is named by a Web Bot Auth
 signature when the request carried one, otherwise by its user agent.
 `verification` says how far that was checked:
 `Fingerly::AiVerificationMethod::SIGNATURE` (the operator's published key
@@ -142,18 +145,34 @@ is inside the operator's published ranges), with result
 (the name was borrowed), or `Fingerly::AiVerificationResult::NOT_ATTEMPTED`
 with method `Fingerly::AiVerificationMethod::NONE` (the operator publishes
 nothing to check against, or it could not be checked; the name is then only
-the client's claim). Every field of `event.ai` is always set, `verification`
-included, so `event.ai.verification.result` needs no nil check once
-`event.ai` is there; an answer whose `ai` lacks one raises `Fingerly::Error`
-when it is read. Only clients that run the Fingerly SDK produce events, so
-crawlers that do not run JavaScript never appear. `events.list` filters on `kind:`,
-`ai_provider:` (exact and case-sensitive, such as `"OpenAI"`) and `ai_purpose:`.
+the client's claim). `id` and `provider` are set exactly when `declared?` is
+true; every other field of `event.ai` is always set, `verification` included,
+so `event.ai.verification.result` needs no nil check once `event.ai` is there;
+an answer whose `ai` lacks one raises `Fingerly::Error` when it is read.
+
+`id` names a claim, so a decision to let one agent in also checks that the
+claim was verified:
+
+```ruby
+ai = event.ai
+if ai&.id == Fingerly::AiAgentId::CHATGPT_AGENT &&
+   ai.verification.result == Fingerly::AiVerificationResult::PASS
+  # OpenAI's agent, verified
+end
+```
+
+Only clients that run the Fingerly SDK produce events, so crawlers that do not
+run JavaScript never appear. `events.list` filters on `kind:`, `ai_agent:` (a
+`Fingerly::AiAgentId`), `ai_provider:` (a `Fingerly::AiProvider`) and
+`ai_purpose:`; the server rejects an agent, provider or purpose it does not
+know, and `ai_agent:` with `ai_provider:` must both match.
 
 ```ruby
 fetches = fingerly.events.list(
   kind: Fingerly::VisitorKind::AI_BOT,
   ai_purpose: Fingerly::AiPurpose::USER_FETCH
 )
+agent_visits = fingerly.events.list(ai_agent: Fingerly::AiAgentId::CHATGPT_AGENT)
 ```
 
 ### Read an event you just identified
@@ -209,6 +228,8 @@ missing from the module's frozen `ALL` array.
 | `Fingerly::DeviceKind` | `Event#device_kind` | `DESKTOP`, `MOBILE`, `TABLET`, `SERVER` |
 | `Fingerly::VisitorKind` | `Event#visitor_kind`, `events.list(kind:)`, `AgentSighting#visitor_kind` | `HUMAN`, `AI_BOT`, `AUTOMATION`, `SEARCH_CRAWLER`, and `UNKNOWN` (only in an agent sightings answer: a request the server could not use) |
 | `Fingerly::AiPurpose` | `AiAgent#purpose`, `events.list(ai_purpose:)` | `TRAINING`, `SEARCH`, `USER_FETCH`, `AGENT` |
+| `Fingerly::AiAgentId` | `AiAgent#id`, `events.list(ai_agent:)` | `GPTBOT`, `OAI_SEARCHBOT`, `CHATGPT_USER`, `CHATGPT_AGENT`, `CLAUDE_AGENT`, `CLAUDE_USER`, `CLAUDE_SEARCHBOT`, `CLAUDEBOT`, `CLAUDE_WEB`, `ANTHROPIC_AI`, `GOOGLE_AGENT`, `GOOGLE_NOTEBOOKLM`, `GEMINI_DEEP_RESEARCH`, `GOOGLE_CLOUDVERTEXBOT`, `PERPLEXITY_USER`, `PERPLEXITYBOT`, `META_EXTERNALFETCHER`, `META_EXTERNALAGENT`, `META_WEBINDEXER`, `AMZN_USER`, `AMZN_SEARCHBOT`, `AMAZONBOT`, `MISTRALAI_USER`, `DUCKASSISTBOT`, `BYTESPIDER`, `CCBOT`, `YOUBOT`, `DIFFBOT`, `COHERE_AI`, `TIMPIBOT`, `OMGILI`, `IMAGESIFTBOT`, `AI2BOT`, `BROWSERBASE` |
+| `Fingerly::AiProvider` | `AiAgent#provider`, `events.list(ai_provider:)` | `OPENAI`, `ANTHROPIC`, `GOOGLE`, `PERPLEXITY`, `META`, `AMAZON`, `MISTRAL_AI`, `DUCKDUCKGO`, `BYTEDANCE`, `COMMON_CRAWL`, `YOU_COM`, `DIFFBOT`, `COHERE`, `TIMPI`, `WEBZ_IO`, `IMAGESIFT`, `ALLEN_INSTITUTE_FOR_AI`, `BROWSERBASE` |
 | `Fingerly::AiRuntime` | `AiAgent#runtime` | `PROVIDER_CLOUD`, `HOSTED_BROWSER`, `USER_DEVICE` |
 | `Fingerly::AiVerificationMethod` | `AiVerification#method` | `SIGNATURE`, `IP_LIST`, `REVERSE_DNS`, `NONE` |
 | `Fingerly::AiVerificationResult` | `AiVerification#result` | `PASS`, `FAIL`, `NOT_ATTEMPTED` |
@@ -647,8 +668,9 @@ end
 
 An answer is an `AgentSighting` with `visitor_kind` (see `VisitorKind`),
 `agent` (such as `GPTBot` or `Googlebot`, when the server knows it) and, for
-an AI agent, `ai` with `name`, `provider`, `purpose` (`AiPurpose`), `runtime`
-(`AiRuntime`) and `verification` (`AiVerificationMethod`,
+an AI agent, `ai` with `id` (`AiAgentId`), `name`, `provider` (`AiProvider`),
+`provider_name`, `purpose` (`AiPurpose`), `runtime` (`AiRuntime`) and
+`verification` (`AiVerificationMethod`,
 `AiVerificationResult`). The first request from a new visitor is answered
 `UNKNOWN`: the server is asked after the response, and later requests get its
 answer.

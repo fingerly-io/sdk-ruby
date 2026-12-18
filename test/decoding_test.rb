@@ -8,7 +8,8 @@ require "test_helper"
 class DecodingTest < Minitest::Test
   SECRET_KEY = "fly_sk_staging_abc123"
   AI = {
-    "name" => "GPTBot", "provider" => "OpenAI", "purpose" => "training",
+    "id" => "gptbot", "name" => "GPTBot", "provider" => "openai",
+    "provider_name" => "OpenAI", "purpose" => "training",
     "runtime" => "provider_cloud", "declared" => true,
     "verification" => { "method" => "ip_list", "result" => "fail" }
   }.freeze
@@ -25,12 +26,27 @@ class DecodingTest < Minitest::Test
       AI.except("verification"), AI.merge("verification" => nil),
       AI.merge("verification" => "pass"), AI.merge("verification" => {}),
       AI.merge("verification" => { "method" => "ip_list", "result" => 1 }),
-      AI.except("name"), AI.merge("provider" => nil), AI.merge("purpose" => 5),
+      AI.except("name"), AI.except("provider_name"), AI.merge("provider_name" => nil),
+      AI.merge("id" => 1), AI.merge("provider" => {}), AI.merge("purpose" => 5),
       AI.merge("runtime" => []), AI.except("declared"), AI.merge("declared" => "yes")
     ]
     broken.each do |ai|
       error = assert_raises(Fingerly::Error, ai.inspect) { Fingerly::AiAgent.new(ai) }
       assert_instance_of Fingerly::Error, error
+    end
+  end
+
+  # An agent that did not name itself has no identifier and no provider; it
+  # still has its display text.
+  def test_an_undeclared_ai_agent_reads_without_id_and_provider
+    [AI.except("id", "provider"), AI.merge("id" => nil, "provider" => nil)].each do |payload|
+      ai = Fingerly::AiAgent.new(payload.merge("declared" => false))
+
+      assert_nil ai.id
+      assert_nil ai.provider
+      assert_equal "OpenAI", ai.provider_name
+      assert_equal "GPTBot", ai.name
+      refute_predicate ai, :declared?
     end
   end
 

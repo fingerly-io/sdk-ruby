@@ -74,8 +74,10 @@ class ContractTest < Minitest::Test
 
       assert_equal Fingerly::VisitorKind::AI_BOT, event.visitor_kind
       assert_instance_of Fingerly::AiAgent, ai
+      assert_equal Fingerly::AiAgentId::CHATGPT_USER, ai.id
       assert_equal "ChatGPT-User", ai.name
-      assert_equal "OpenAI", ai.provider
+      assert_equal Fingerly::AiProvider::OPENAI, ai.provider
+      assert_equal "OpenAI", ai.provider_name
       assert_equal Fingerly::AiPurpose::USER_FETCH, ai.purpose
       assert_equal Fingerly::AiRuntime::PROVIDER_CLOUD, ai.runtime
       assert_predicate ai, :declared?
@@ -98,6 +100,9 @@ class ContractTest < Minitest::Test
     human, crawler, fetcher, signed, search = agent_sightings_report.items
 
     assert_nil human.ai
+    assert_equal Fingerly::AiAgentId::GPTBOT, crawler.ai.id
+    assert_equal Fingerly::AiProvider::OPENAI, crawler.ai.provider
+    assert_equal Fingerly::AiAgentId::CHATGPT_AGENT, signed.ai.id
     assert_equal Fingerly::AiPurpose::TRAINING, crawler.ai.purpose
     assert_equal Fingerly::AiVerificationMethod::IP_LIST, crawler.ai.verification.method
     assert_equal Fingerly::AiVerificationResult::PASS, crawler.ai.verification.result
@@ -136,12 +141,15 @@ class ContractTest < Minitest::Test
   def test_reads_ai_values_this_sdk_does_not_know
     body = JSON.parse(JSON.generate(named_response("ai_agent").fetch("body")))
     body["visitor_kind"] = "future_kind"
-    body["ai"].merge!("purpose" => "future_purpose", "runtime" => "future_runtime")
+    body["ai"].merge!("id" => "future-agent", "provider" => "future-provider",
+                      "purpose" => "future_purpose", "runtime" => "future_runtime")
     body["ai"]["verification"] = { "method" => "future_method", "result" => "future_result" }
     FakeAPI.run(FakeAPI.json(200, JSON.generate(body))) do |api|
       event = client(api).events.get("id")
 
       assert_equal "future_kind", event.visitor_kind
+      assert_equal "future-agent", event.ai.id
+      assert_equal "future-provider", event.ai.provider
       assert_equal "future_purpose", event.ai.purpose
       assert_equal "future_runtime", event.ai.runtime
       assert_equal "future_method", event.ai.verification.method

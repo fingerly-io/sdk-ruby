@@ -361,16 +361,19 @@ module Fingerly
     # @param level [String, nil] restricts it to +low+, +medium+ or +high+
     # @param kind [String, nil] restricts it to one visitor kind, such as
     #   +ai_bot+; see {VisitorKind}. The server rejects a kind it does not know.
+    # @param ai_agent [String, nil] restricts it to one AI agent, such as
+    #   +chatgpt-agent+; see {AiAgentId}. The server rejects an agent it does
+    #   not know.
     # @param ai_provider [String, nil] restricts it to AI agents from one
-    #   operator, exactly as events name it in {AiAgent#provider}, such as
-    #   +OpenAI+; the match is case-sensitive
+    #   operator, such as +openai+; see {AiProvider}. The server rejects a
+    #   provider it does not know. With +ai_agent+, both must match.
     # @param ai_purpose [String, nil] restricts it to AI agents with one
     #   purpose, such as +user_fetch+; see {AiPurpose}. The server rejects a
     #   purpose it does not know.
     # @return [EventPage]
     # @raise [APIError] on any non-2xx response
     def list(from: nil, to: nil, page: nil, limit: nil, visitor: nil, level: nil,
-             kind: nil, ai_provider: nil, ai_purpose: nil)
+             kind: nil, ai_agent: nil, ai_provider: nil, ai_purpose: nil)
       query = {
         "from" => from && Events.instant(from),
         "to" => to && Events.instant(to),
@@ -379,6 +382,7 @@ module Fingerly
         "visitor" => visitor,
         "level" => level,
         "kind" => kind,
+        "ai_agent" => ai_agent,
         "ai_provider" => ai_provider,
         "ai_purpose" => ai_purpose
       }.compact

@@ -318,6 +318,142 @@ module Fingerly
     ALL = [TRAINING, SEARCH, USER_FETCH, AGENT].freeze
   end
 
+  # The AI agents the API names: {AiAgent}'s +id+ and +events.list(ai_agent:)+.
+  # An identifier never changes once published, even when the agent is
+  # renamed; {AiAgent#name} is the display text. It names a claim, so a
+  # decision to let one agent in also checks
+  # +verification.result == AiVerificationResult::PASS+. The API can add
+  # values, so keep an +else+ branch.
+  module AiAgentId
+    # OpenAI's GPTBot.
+    GPTBOT = "gptbot"
+    # OpenAI's OAI-SearchBot.
+    OAI_SEARCHBOT = "oai-searchbot"
+    # OpenAI's ChatGPT-User.
+    CHATGPT_USER = "chatgpt-user"
+    # OpenAI's ChatGPT agent.
+    CHATGPT_AGENT = "chatgpt-agent"
+    # Anthropic's Claude-Agent.
+    CLAUDE_AGENT = "claude-agent"
+    # Anthropic's Claude-User.
+    CLAUDE_USER = "claude-user"
+    # Anthropic's Claude-SearchBot.
+    CLAUDE_SEARCHBOT = "claude-searchbot"
+    # Anthropic's ClaudeBot.
+    CLAUDEBOT = "claudebot"
+    # Anthropic's Claude-Web.
+    CLAUDE_WEB = "claude-web"
+    # Anthropic's Anthropic-AI.
+    ANTHROPIC_AI = "anthropic-ai"
+    # Google's Google-Agent.
+    GOOGLE_AGENT = "google-agent"
+    # Google's Google-NotebookLM.
+    GOOGLE_NOTEBOOKLM = "google-notebooklm"
+    # Google's Gemini-Deep-Research.
+    GEMINI_DEEP_RESEARCH = "gemini-deep-research"
+    # Google's Google-CloudVertexBot.
+    GOOGLE_CLOUDVERTEXBOT = "google-cloudvertexbot"
+    # Perplexity's Perplexity-User.
+    PERPLEXITY_USER = "perplexity-user"
+    # Perplexity's PerplexityBot.
+    PERPLEXITYBOT = "perplexitybot"
+    # Meta's Meta-ExternalFetcher.
+    META_EXTERNALFETCHER = "meta-externalfetcher"
+    # Meta's Meta-ExternalAgent.
+    META_EXTERNALAGENT = "meta-externalagent"
+    # Meta's Meta-WebIndexer.
+    META_WEBINDEXER = "meta-webindexer"
+    # Amazon's Amzn-User.
+    AMZN_USER = "amzn-user"
+    # Amazon's Amzn-SearchBot.
+    AMZN_SEARCHBOT = "amzn-searchbot"
+    # Amazon's Amazonbot.
+    AMAZONBOT = "amazonbot"
+    # Mistral AI's MistralAI-User.
+    MISTRALAI_USER = "mistralai-user"
+    # DuckDuckGo's DuckAssistBot.
+    DUCKASSISTBOT = "duckassistbot"
+    # ByteDance's Bytespider.
+    BYTESPIDER = "bytespider"
+    # Common Crawl's CCBot.
+    CCBOT = "ccbot"
+    # You.com's YouBot.
+    YOUBOT = "youbot"
+    # Diffbot.
+    DIFFBOT = "diffbot"
+    # Cohere's Cohere-AI.
+    COHERE_AI = "cohere-ai"
+    # Timpi's Timpibot.
+    TIMPIBOT = "timpibot"
+    # Webz.io's Omgili.
+    OMGILI = "omgili"
+    # ImageSift's ImagesiftBot.
+    IMAGESIFTBOT = "imagesiftbot"
+    # Allen Institute for AI's AI2Bot.
+    AI2BOT = "ai2bot"
+    # Browserbase, the hosted browser platform.
+    BROWSERBASE = "browserbase"
+
+    ALL = [
+      GPTBOT, OAI_SEARCHBOT, CHATGPT_USER, CHATGPT_AGENT, CLAUDE_AGENT,
+      CLAUDE_USER, CLAUDE_SEARCHBOT, CLAUDEBOT, CLAUDE_WEB, ANTHROPIC_AI,
+      GOOGLE_AGENT, GOOGLE_NOTEBOOKLM, GEMINI_DEEP_RESEARCH,
+      GOOGLE_CLOUDVERTEXBOT, PERPLEXITY_USER, PERPLEXITYBOT,
+      META_EXTERNALFETCHER, META_EXTERNALAGENT, META_WEBINDEXER, AMZN_USER,
+      AMZN_SEARCHBOT, AMAZONBOT, MISTRALAI_USER, DUCKASSISTBOT, BYTESPIDER,
+      CCBOT, YOUBOT, DIFFBOT, COHERE_AI, TIMPIBOT, OMGILI, IMAGESIFTBOT,
+      AI2BOT, BROWSERBASE
+    ].freeze
+  end
+
+  # The companies that operate AI agents: {AiAgent}'s +provider+ and
+  # +events.list(ai_provider:)+. {AiAgent#provider_name} is the display text.
+  # The API can add values, so keep an +else+ branch.
+  module AiProvider
+    # OpenAI.
+    OPENAI = "openai"
+    # Anthropic.
+    ANTHROPIC = "anthropic"
+    # Google.
+    GOOGLE = "google"
+    # Perplexity.
+    PERPLEXITY = "perplexity"
+    # Meta.
+    META = "meta"
+    # Amazon.
+    AMAZON = "amazon"
+    # Mistral AI.
+    MISTRAL_AI = "mistral-ai"
+    # DuckDuckGo.
+    DUCKDUCKGO = "duckduckgo"
+    # ByteDance.
+    BYTEDANCE = "bytedance"
+    # Common Crawl.
+    COMMON_CRAWL = "common-crawl"
+    # You.com.
+    YOU_COM = "you-com"
+    # Diffbot.
+    DIFFBOT = "diffbot"
+    # Cohere.
+    COHERE = "cohere"
+    # Timpi.
+    TIMPI = "timpi"
+    # Webz.io.
+    WEBZ_IO = "webz-io"
+    # ImageSift.
+    IMAGESIFT = "imagesift"
+    # Allen Institute for AI.
+    ALLEN_INSTITUTE_FOR_AI = "allen-institute-for-ai"
+    # Browserbase.
+    BROWSERBASE = "browserbase"
+
+    ALL = [
+      OPENAI, ANTHROPIC, GOOGLE, PERPLEXITY, META, AMAZON, MISTRAL_AI,
+      DUCKDUCKGO, BYTEDANCE, COMMON_CRAWL, YOU_COM, DIFFBOT, COHERE, TIMPI,
+      WEBZ_IO, IMAGESIFT, ALLEN_INSTITUTE_FOR_AI, BROWSERBASE
+    ].freeze
+  end
+
   # Where an AI agent runs: {AiAgent}'s +runtime+. The API can add values, so
   # keep an +else+ branch.
   module AiRuntime

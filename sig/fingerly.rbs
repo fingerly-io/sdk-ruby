@@ -364,6 +364,66 @@ module Fingerly
     ALL: Array[String]
   end
 
+  module AiAgentId
+    GPTBOT: String
+    OAI_SEARCHBOT: String
+    CHATGPT_USER: String
+    CHATGPT_AGENT: String
+    CLAUDE_AGENT: String
+    CLAUDE_USER: String
+    CLAUDE_SEARCHBOT: String
+    CLAUDEBOT: String
+    CLAUDE_WEB: String
+    ANTHROPIC_AI: String
+    GOOGLE_AGENT: String
+    GOOGLE_NOTEBOOKLM: String
+    GEMINI_DEEP_RESEARCH: String
+    GOOGLE_CLOUDVERTEXBOT: String
+    PERPLEXITY_USER: String
+    PERPLEXITYBOT: String
+    META_EXTERNALFETCHER: String
+    META_EXTERNALAGENT: String
+    META_WEBINDEXER: String
+    AMZN_USER: String
+    AMZN_SEARCHBOT: String
+    AMAZONBOT: String
+    MISTRALAI_USER: String
+    DUCKASSISTBOT: String
+    BYTESPIDER: String
+    CCBOT: String
+    YOUBOT: String
+    DIFFBOT: String
+    COHERE_AI: String
+    TIMPIBOT: String
+    OMGILI: String
+    IMAGESIFTBOT: String
+    AI2BOT: String
+    BROWSERBASE: String
+    ALL: Array[String]
+  end
+
+  module AiProvider
+    OPENAI: String
+    ANTHROPIC: String
+    GOOGLE: String
+    PERPLEXITY: String
+    META: String
+    AMAZON: String
+    MISTRAL_AI: String
+    DUCKDUCKGO: String
+    BYTEDANCE: String
+    COMMON_CRAWL: String
+    YOU_COM: String
+    DIFFBOT: String
+    COHERE: String
+    TIMPI: String
+    WEBZ_IO: String
+    IMAGESIFT: String
+    ALLEN_INSTITUTE_FOR_AI: String
+    BROWSERBASE: String
+    ALL: Array[String]
+  end
+
   module AiRuntime
     PROVIDER_CLOUD: String
     HOSTED_BROWSER: String
@@ -394,8 +454,10 @@ module Fingerly
   end
 
   class AiAgent
+    attr_reader id: String?
     attr_reader name: String
-    attr_reader provider: String
+    attr_reader provider: String?
+    attr_reader provider_name: String
     attr_reader purpose: String
     attr_reader runtime: String
     attr_reader declared: bool
@@ -720,6 +782,7 @@ module Fingerly
       ?visitor: String?,
       ?level: String?,
       ?kind: String?,
+      ?ai_agent: String?,
       ?ai_provider: String?,
       ?ai_purpose: String?
     ) -> EventPage
