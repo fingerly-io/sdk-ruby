@@ -393,6 +393,8 @@ module Fingerly
     AI2BOT = "ai2bot"
     # Browserbase, the hosted browser platform.
     BROWSERBASE = "browserbase"
+    # Anchor Browser, the hosted browser platform.
+    ANCHOR_BROWSER = "anchor-browser"
 
     ALL = [
       GPTBOT, OAI_SEARCHBOT, CHATGPT_USER, CHATGPT_AGENT, CLAUDE_AGENT,
@@ -402,7 +404,7 @@ module Fingerly
       META_EXTERNALFETCHER, META_EXTERNALAGENT, META_WEBINDEXER, AMZN_USER,
       AMZN_SEARCHBOT, AMAZONBOT, MISTRALAI_USER, DUCKASSISTBOT, BYTESPIDER,
       CCBOT, YOUBOT, DIFFBOT, COHERE_AI, TIMPIBOT, OMGILI, IMAGESIFTBOT,
-      AI2BOT, BROWSERBASE
+      AI2BOT, BROWSERBASE, ANCHOR_BROWSER
     ].freeze
   end
 
@@ -446,11 +448,13 @@ module Fingerly
     ALLEN_INSTITUTE_FOR_AI = "allen-institute-for-ai"
     # Browserbase.
     BROWSERBASE = "browserbase"
+    # Anchor Browser.
+    ANCHOR_BROWSER = "anchor-browser"
 
     ALL = [
       OPENAI, ANTHROPIC, GOOGLE, PERPLEXITY, META, AMAZON, MISTRAL_AI,
       DUCKDUCKGO, BYTEDANCE, COMMON_CRAWL, YOU_COM, DIFFBOT, COHERE, TIMPI,
-      WEBZ_IO, IMAGESIFT, ALLEN_INSTITUTE_FOR_AI, BROWSERBASE
+      WEBZ_IO, IMAGESIFT, ALLEN_INSTITUTE_FOR_AI, BROWSERBASE, ANCHOR_BROWSER
     ].freeze
   end
 

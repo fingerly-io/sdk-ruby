@@ -399,6 +399,7 @@ module Fingerly
     IMAGESIFTBOT: String
     AI2BOT: String
     BROWSERBASE: String
+    ANCHOR_BROWSER: String
     ALL: Array[String]
   end
 
@@ -421,6 +422,7 @@ module Fingerly
     IMAGESIFT: String
     ALLEN_INSTITUTE_FOR_AI: String
     BROWSERBASE: String
+    ANCHOR_BROWSER: String
     ALL: Array[String]
   end
 

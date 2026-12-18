@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+- `Fingerly::AiAgentId::ANCHOR_BROWSER` and `Fingerly::AiProvider::ANCHOR_BROWSER`
+  (`anchor-browser`) name Anchor Browser, a cloud browser that signs the
+  requests of its sessions that turn Web Bot Auth on. Like
+  `AiAgentId::BROWSERBASE`, the identifier names the platform, not the agent
+  driving it.
+
 ## 0.7.0
 
 - AI agents and their operators have fixed identifiers: `AiAgent#id`, such as
