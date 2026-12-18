@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- AI agents and their operators have fixed identifiers: `AiAgent#id`, such as
+  `chatgpt-agent`, and `AiAgent#provider`, now an identifier such as `openai`,
+  with the new constants `Fingerly::AiAgentId` and `Fingerly::AiProvider`.
+  `AiAgent#name` and the new `AiAgent#provider_name` (`OpenAI`) are display
+  text. `id` and `provider` are nil for an agent that did not name itself.
+- `events.list` takes `ai_agent:`, and `ai_provider:` takes a provider
+  identifier; the server rejects a value it does not know.
+
 ## 0.6.0
 
 - Names every fixed value that had no constant yet: `Browser`,
