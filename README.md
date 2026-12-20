@@ -36,7 +36,7 @@ device behind each session and scores how suspicious it is.
 2. **Install.** Add it to your `Gemfile`:
 
    ```ruby
-   gem "fingerly", "~> 0.8.0"
+   gem "fingerly", "~> 0.9.0"
    ```
 
 3. **Read an event.**
@@ -173,6 +173,44 @@ fetches = fingerly.events.list(
 agent_visits = fingerly.events.list(ai_agent: Fingerly::AiAgentId::CHATGPT_AGENT)
 ```
 
+### Checks, visitor times and velocity
+
+`event.checks` holds one `Fingerly::Check` per group that applies on the
+event's platform, with a reader named for each group (`checks.vpn`,
+`checks.tor`, `checks.device_farm` and so on). `result` is
+`Fingerly::CheckResult::FOUND`, `NOT_FOUND` (checked and not found; it does
+not mean proven absent) or `NOT_CHECKED`. `confidence` is set only with
+`FOUND`, `partial?` is true only with `NOT_FOUND` when some of the group's
+checks could not run, and `reason` is set only with `NOT_CHECKED`: a
+`Fingerly::CheckReason`, such as `NO_HISTORY` or `NOT_SUPPORTED`, and open to
+reasons the API adds later. `event.checks` is `nil` on an unscored event, and a
+group reader is `nil` when the event has no entry for that group. A group the
+API adds after this gem was released is kept in `checks.others`;
+`checks["vpn"]` and `checks.each` reach every group either way.
+
+```ruby
+case event.checks&.vpn&.result
+when Fingerly::CheckResult::FOUND
+  # a VPN, with event.checks.vpn.confidence
+when Fingerly::CheckResult::NOT_FOUND
+  # checked, and none found
+else
+  # not checked on this event: see event.checks&.vpn&.reason
+end
+```
+
+`event.visitor` has `first_seen_at` and `last_seen_at` (`Time`, `nil` for a
+new visitor), as of this event. Visitors are per project, so a visit in another
+environment counts. `event.velocity` counts identifications in three trailing
+windows (`minutes_5`, `hours_1`, `hours_24`), this event included: `events`
+for this visitor and `ip_events` for this address, by any visitor. Each of
+these is `nil` when the server does not send it.
+
+```ruby
+recent = event.velocity&.ip_events&.hours_1.to_i
+new_visitor = event.visitor && event.visitor.last_seen_at.nil?
+```
+
 ### Read an event you just identified
 
 An event is usually readable as soon as identification answers. If it is
@@ -213,9 +251,11 @@ missing from the module's frozen `ALL` array.
 
 | Module | Field | Values |
 | --- | --- | --- |
-| `Fingerly::Signal` | `EventTrigger#signal` (groups) and `risk.triggers[].signal` (detectors) | every signal group and detector, such as `VPN`, `VPN_PUBLIC` and `FINGERPRINT_SUPPRESSED` |
+| `Fingerly::Signal` | `EventTrigger#signal` (detectors), `EventTrigger#group` and the keys of `Event#checks` (groups) | every signal group and detector, such as `VPN`, `VPN_PUBLIC` and `FINGERPRINT_SUPPRESSED` |
 | `Fingerly::SuspectLevel` | `Event#suspect_level`, webhook `data["level"]` | `LOW`, `MEDIUM`, `HIGH` |
-| `Fingerly::Confidence` | `EventTrigger#confidence` | `LOW`, `MEDIUM`, `HIGH` |
+| `Fingerly::Confidence` | `EventTrigger#confidence`, `Check#confidence` | `LOW`, `MEDIUM`, `HIGH` |
+| `Fingerly::CheckResult` | `Check#result` | `FOUND`, `NOT_FOUND`, `NOT_CHECKED` |
+| `Fingerly::CheckReason` | `Check#reason`, which the API can add values to, so keep a default branch | `NO_HISTORY`, `LEARNING`, `NOT_IN_REPORT`, `NOT_SUPPORTED` |
 | `Fingerly::EventState` | `Event#state` | `ENRICHED`, `UNAVAILABLE`, and `PENDING`, which a read raises as `pending?` |
 | `Fingerly::Environment` | `Event#environment` | `PRODUCTION`, `STAGING`, `DEVELOPMENT` |
 | `Fingerly::Platform` | `Event#platform` | `WEB`, `ANDROID`, `IOS` |
@@ -242,10 +282,11 @@ missing from the module's frozen `ALL` array.
 | `Fingerly::WebhookEventType` | `WebhookEvent#type` | see [Verify webhooks](#verify-webhooks) |
 | `Fingerly::WebhookEnvironment` | `WebhookEvent#environment` | `LIVE`, `TEST` |
 
-A constant's name is its value upper-cased, with `.`, `-` and spaces as `_` (`VerifyReason::OK` is `""`). Event reads report
-each trigger under its signal group (`Fingerly::Signal::VPN`), while
-`visitor.suspect` webhooks and the archived document's `risk.triggers` carry
-the detector (`Fingerly::Signal::VPN_PUBLIC`) with its group beside it. Inside
+A constant's name is its value upper-cased, with `.`, `-` and spaces as `_` (`VerifyReason::OK` is `""`). Every
+trigger carries the detector in `signal` (`Fingerly::Signal::VPN_PUBLIC`) and
+the group it was scored under in `group` (`Fingerly::Signal::VPN`), one trigger
+per detector that fired, so compare `group` when the question is about a
+group. Some names are both a group and a detector (`DEVICE_FARM`). Inside
 `module Fingerly`, `Signal` names `Fingerly::Signal`; write `::Signal` for
 Ruby's own. The `SIGNAL_*` constants on `Fingerly::EventTrigger` and its
 `V3_SIGNALS` list are the same strings.
@@ -316,7 +357,7 @@ call site can help with.
 def decide(fingerly, request_id)
   event = fingerly.events.get(request_id)
   return "review" if event.visitor_id.empty? || !event.scored?
-  return "refuse" if event.triggers.any? { |t| t.signal == Fingerly::Signal::ATTESTATION_FAILED }
+  return "refuse" if event.triggers.any? { |t| t.group == Fingerly::Signal::ATTESTATION_FAILED }
 
   event.suspect_level == Fingerly::SuspectLevel::LOW ? "allow" : "review"
 rescue Fingerly::APIError => e
@@ -559,7 +600,7 @@ then sees a path that is not its own and answers `404`.
 | Origin or platform | Requests without either `Origin` or a validated native `X-Fingerly-SDK-Platform` header (`ios`, `android`, `react-native`, `react-native-ios`, `react-native-android`, `flutter`, `flutter-ios`, `flutter-android`, `lynx-ios`, `lynx-android`, `capacitor`, `kotlin-multiplatform`) are rejected locally with `400` (`missing_origin`), and `x-fingerly-origin` is never synthesized from `Host`, `Referer` or the request URL. A request is forwarded on one channel only: with an `Origin` the proxy sends `x-fingerly-origin` and drops the platform header, and without one it sends the validated platform. |
 | Body size | Bodies over 1 MiB get `413`, enforced while reading rather than after buffering. |
 | Forwarded headers | All incoming `x-fingerly-*`, `cookie` and `authorization` headers are stripped, restoring only a validated `x-fingerly-sdk-platform` (when there is no `Origin`) alongside `x-fingerly-host`, `idempotency-key`, `sec-fetch-*`, `sec-ch-ua-*`, `signature`, `signature-input` and `signature-agent` (each dropped when over 4096 bytes). |
-| Proxy identity | The proxy reports itself upstream as `ruby/0.8.0` in `x-fingerly-proxy-version`, which the dashboard shows per proxy. |
+| Proxy identity | The proxy reports itself upstream as `ruby/0.9.0` in `x-fingerly-proxy-version`, which the dashboard shows per proxy. |
 | Fingerly unreachable | The visitor gets a gateway error rather than your application's `500`. |
 | Deadline passes | `504 Gateway timeout` when `timeout:` (5 seconds by default) passes. |
 | Any other upstream failure | `502 Bad gateway`, whether the connection was refused or reset, the name did not resolve, or the answer was malformed, cut short or over 4 MiB. Redirects are never followed, and an upstream redirect or a status outside `200` to `599` is answered `502` as well. |
@@ -845,8 +886,9 @@ is refused.
 ### Source structure
 
 `Client` holds the connection and the options; `Events` owns the reads and the
-list filters, and `Event`, `EventPage` and `EventTrigger` are what they speak
-in. `Webhooks` verifies signatures. `Proxy` holds every proxy decision, with
+list filters, and `Event`, `EventPage`, `EventTrigger`, `Checks`, `Check`,
+`VisitorTimes` and `Velocity` are what they speak in. `Webhooks` verifies
+signatures. `Proxy` holds every proxy decision, with
 `ProxyRequest` as the shape `client_ip` is given. `AgentSightings` holds the
 answer cache, the pending buffer and the background flusher, and its
 `Middleware` decides which responses are reported. `Config` validates every

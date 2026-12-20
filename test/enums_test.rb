@@ -31,6 +31,8 @@ class EnumsTest < Minitest::Test
     ],
     Fingerly::SuspectLevel => %w[low medium high],
     Fingerly::Confidence => %w[low medium high],
+    Fingerly::CheckResult => %w[found not_found not_checked],
+    Fingerly::CheckReason => %w[no_history learning not_in_report not_supported],
     Fingerly::AttestationState => %w[attested not_attested failed],
     Fingerly::AttestationStatus => %w[verified indeterminate invalid absent unconfigured],
     Fingerly::AttestSkippedReason => %w[

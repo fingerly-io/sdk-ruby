@@ -177,6 +177,21 @@ module Fingerly
     ALL: Array[String]
   end
 
+  module CheckResult
+    FOUND: String
+    NOT_FOUND: String
+    NOT_CHECKED: String
+    ALL: Array[String]
+  end
+
+  module CheckReason
+    NO_HISTORY: String
+    LEARNING: String
+    NOT_IN_REPORT: String
+    NOT_SUPPORTED: String
+    ALL: Array[String]
+  end
+
   module AttestationState
     ATTESTED: String
     NOT_ATTESTED: String
@@ -487,9 +502,98 @@ module Fingerly
     V3_SIGNALS: Array[String]
 
     attr_reader signal: String?
+    attr_reader group: String?
     attr_reader weight: Integer
     attr_reader confidence: String?
 
+    def initialize: (Hash[String, untyped]) -> void
+  end
+
+  class Check
+    attr_reader result: String
+    attr_reader reason: String?
+    attr_reader confidence: String?
+    attr_reader partial: bool
+
+    def self.from: (untyped) -> Check?
+    def initialize: (Hash[String, untyped]) -> void
+    def partial?: () -> bool
+  end
+
+  class Checks
+    include Enumerable[[String, Check]]
+
+    GROUPS: Array[String]
+
+    attr_reader tor: Check?
+    attr_reader ios_simulator: Check?
+    attr_reader mitm_attack: Check?
+    attr_reader frida_detected: Check?
+    attr_reader virtual_machine: Check?
+    attr_reader remote_control: Check?
+    attr_reader datacenter_proxy: Check?
+    attr_reader ip_blocklist: Check?
+    attr_reader rooted_device: Check?
+    attr_reader bootloader_unlocked: Check?
+    attr_reader jailbroken_device: Check?
+    attr_reader android_emulator: Check?
+    attr_reader cloned_app: Check?
+    attr_reader browser_tampering: Check?
+    attr_reader fingerprint_suppressed: Check?
+    attr_reader identity_obfuscated: Check?
+    attr_reader developer_tools: Check?
+    attr_reader device_farm: Check?
+    attr_reader bot: Check?
+    attr_reader ip_reputation: Check?
+    attr_reader residential_proxy: Check?
+    attr_reader privacy_settings: Check?
+    attr_reader embedded_web_view: Check?
+    attr_reader high_activity: Check?
+    attr_reader location_spoofing: Check?
+    attr_reader vpn: Check?
+    attr_reader incognito_mode: Check?
+    attr_reader active_call: Check?
+    attr_reader attestation_missing: Check?
+    attr_reader attestation_failed: Check?
+    attr_reader device_inconsistent: Check?
+    attr_reader report_incomplete: Check?
+    attr_reader custom_root_ca: Check?
+    attr_reader secondary_user_profile: Check?
+    attr_reader private_profile: Check?
+    attr_reader network_anomaly: Check?
+    attr_reader others: Hash[String, Check]
+
+    def self.from: (untyped) -> Checks?
+    def initialize: (Hash[untyped, untyped]) -> void
+    def []: (String) -> Check?
+    def each: () { ([String, Check]) -> void } -> Hash[String, Check]
+            | () -> Enumerator[[String, Check], Hash[String, Check]]
+    def to_h: () -> Hash[String, Check]
+  end
+
+  class VisitorTimes
+    attr_reader first_seen_at: Time
+    attr_reader last_seen_at: Time?
+
+    def self.from: (untyped) -> VisitorTimes?
+    def initialize: (Time, Time?) -> void
+  end
+
+  class VelocityWindow
+    attr_reader minutes_5: Integer
+    attr_reader hours_1: Integer
+    attr_reader hours_24: Integer
+
+    def self.from: (untyped) -> VelocityWindow?
+    def self.count: (untyped) -> Integer
+    def initialize: (Hash[String, untyped]) -> void
+  end
+
+  class Velocity
+    attr_reader events: VelocityWindow?
+    attr_reader ip_events: VelocityWindow?
+
+    def self.from: (untyped) -> Velocity?
     def initialize: (Hash[String, untyped]) -> void
   end
 
@@ -525,6 +629,9 @@ module Fingerly
     attr_reader occurred_at: Time?
     attr_reader suspect_score: Integer?
     attr_reader triggers: Array[EventTrigger]
+    attr_reader checks: Checks?
+    attr_reader visitor: VisitorTimes?
+    attr_reader velocity: Velocity?
     attr_reader ai: AiAgent?
     attr_reader document: Hash[String, untyped]?
     attr_reader raw: Hash[String, untyped]

@@ -69,5 +69,13 @@ Naming/PredicatePrefix:
     - is_a?
     - has_document?
 
+# The velocity window readers are named for their wire fields, so a reader
+# can find them from the JSON.
+Naming/VariableNumber:
+  AllowedIdentifiers:
+    - minutes_5
+    - hours_1
+    - hours_24
+
 Minitest/MultipleAssertions:
   Max: 20

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.0
+
+- `Event#checks` says, for each group that applies on the event's platform,
+  whether it was found, not found or not checked: a `Fingerly::Checks` with a
+  reader per group (`checks.vpn`, `checks.tor` and so on), each a
+  `Fingerly::Check` with `result`, `reason`, `confidence` and `partial?`. A
+  group this gem does not know yet is kept in `checks.others`, and
+  `checks["name"]` and `checks.each` reach every group. New constants
+  `Fingerly::CheckResult` and `Fingerly::CheckReason`; a reason the API adds
+  later still reads.
+- `Event#visitor` says when the visitor was first and last seen, and
+  `Event#velocity` counts identifications of the visitor (`events`) and of the
+  address (`ip_events`) over the last 5 minutes, hour and 24 hours.
+- Triggers are one per signal that fired: `EventTrigger#signal` is the signal,
+  such as `vpn_public`, and the new `EventTrigger#group` is the group it was
+  scored under, such as `vpn`. Compare `group` with a group constant.
+- Every new field is nil when the server does not send it.
+
 ## 0.8.0
 
 - `Fingerly::AiAgentId::ANCHOR_BROWSER` and `Fingerly::AiProvider::ANCHOR_BROWSER`
