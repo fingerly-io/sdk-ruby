@@ -31,6 +31,8 @@ class EnumsTest < Minitest::Test
     ],
     Fingerly::SuspectLevel => %w[low medium high],
     Fingerly::Confidence => %w[low medium high],
+    Fingerly::CheckResult => %w[found not_found not_checked],
+    Fingerly::CheckReason => %w[no_history learning not_in_report not_supported],
     Fingerly::AttestationState => %w[attested not_attested failed],
     Fingerly::AttestationStatus => %w[verified indeterminate invalid absent unconfigured],
     Fingerly::AttestSkippedReason => %w[
@@ -59,12 +61,12 @@ class EnumsTest < Minitest::Test
       perplexity-user perplexitybot meta-externalfetcher meta-externalagent
       meta-webindexer amzn-user amzn-searchbot amazonbot mistralai-user
       duckassistbot bytespider ccbot youbot diffbot cohere-ai timpibot omgili
-      imagesiftbot ai2bot browserbase
+      imagesiftbot ai2bot browserbase anchor-browser
     ],
     Fingerly::AiProvider => %w[
       openai anthropic google perplexity meta amazon mistral-ai duckduckgo
       bytedance common-crawl you-com diffbot cohere timpi webz-io imagesift
-      allen-institute-for-ai browserbase
+      allen-institute-for-ai browserbase anchor-browser
     ],
     Fingerly::AiRuntime => %w[provider_cloud hosted_browser user_device],
     Fingerly::AiVerificationMethod => %w[signature ip_list reverse_dns none],

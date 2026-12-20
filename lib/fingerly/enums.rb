@@ -11,10 +11,10 @@
 module Fingerly
   # Identifiers a trigger's +signal+ (and +group+) can hold.
   #
-  # Event reads report each trigger under its signal group, such as +vpn+;
-  # +visitor.suspect+ webhooks and the archived document's +risk.triggers+
-  # carry the detector, such as +vpn_public+, with its group beside it. Many
-  # groups share their detector's name, so each identifier is here once.
+  # Every trigger carries the detector, such as +vpn_public+, in +signal+ and
+  # the group it was scored under, such as +vpn+, in +group+; the keys of
+  # {Checks} are groups too. Many groups share their detector's name (such as
+  # +device_farm+), so each identifier is here once.
   #
   # Inside +module Fingerly+, this constant shadows Ruby's own +::Signal+.
   module Signal
@@ -135,13 +135,39 @@ module Fingerly
     ALL = [LOW, MEDIUM, HIGH].freeze
   end
 
-  # How sure a detection is: {EventTrigger#confidence}.
+  # How sure a detection is: {EventTrigger#confidence} and {Check#confidence}.
   module Confidence
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
 
     ALL = [LOW, MEDIUM, HIGH].freeze
+  end
+
+  # What one group's check answered on an event: {Check#result}. +NOT_FOUND+
+  # means checked and not found; it does not mean proven absent.
+  module CheckResult
+    FOUND = "found"
+    NOT_FOUND = "not_found"
+    NOT_CHECKED = "not_checked"
+
+    ALL = [FOUND, NOT_FOUND, NOT_CHECKED].freeze
+  end
+
+  # Why a group was not checked on an event: {Check#reason}, set only when the
+  # result is {CheckResult::NOT_CHECKED}. The API can add reasons, so keep an
+  # +else+ branch.
+  module CheckReason
+    # The check needs the visitor's request history, and none could be read.
+    NO_HISTORY = "no_history"
+    # The check needs the project's learned baseline, which is not active yet.
+    LEARNING = "learning"
+    # What the check needs is not in this event's report.
+    NOT_IN_REPORT = "not_in_report"
+    # Fingerly does not run the check on this platform yet.
+    NOT_SUPPORTED = "not_supported"
+
+    ALL = [NO_HISTORY, LEARNING, NOT_IN_REPORT, NOT_SUPPORTED].freeze
   end
 
   # The server's verdict on a native event's hardware evidence: the archived
@@ -393,6 +419,8 @@ module Fingerly
     AI2BOT = "ai2bot"
     # Browserbase, the hosted browser platform.
     BROWSERBASE = "browserbase"
+    # Anchor Browser, the hosted browser platform.
+    ANCHOR_BROWSER = "anchor-browser"
 
     ALL = [
       GPTBOT, OAI_SEARCHBOT, CHATGPT_USER, CHATGPT_AGENT, CLAUDE_AGENT,
@@ -402,7 +430,7 @@ module Fingerly
       META_EXTERNALFETCHER, META_EXTERNALAGENT, META_WEBINDEXER, AMZN_USER,
       AMZN_SEARCHBOT, AMAZONBOT, MISTRALAI_USER, DUCKASSISTBOT, BYTESPIDER,
       CCBOT, YOUBOT, DIFFBOT, COHERE_AI, TIMPIBOT, OMGILI, IMAGESIFTBOT,
-      AI2BOT, BROWSERBASE
+      AI2BOT, BROWSERBASE, ANCHOR_BROWSER
     ].freeze
   end
 
@@ -446,11 +474,13 @@ module Fingerly
     ALLEN_INSTITUTE_FOR_AI = "allen-institute-for-ai"
     # Browserbase.
     BROWSERBASE = "browserbase"
+    # Anchor Browser.
+    ANCHOR_BROWSER = "anchor-browser"
 
     ALL = [
       OPENAI, ANTHROPIC, GOOGLE, PERPLEXITY, META, AMAZON, MISTRAL_AI,
       DUCKDUCKGO, BYTEDANCE, COMMON_CRAWL, YOU_COM, DIFFBOT, COHERE, TIMPI,
-      WEBZ_IO, IMAGESIFT, ALLEN_INSTITUTE_FOR_AI, BROWSERBASE
+      WEBZ_IO, IMAGESIFT, ALLEN_INSTITUTE_FOR_AI, BROWSERBASE, ANCHOR_BROWSER
     ].freeze
   end
 
