@@ -234,8 +234,9 @@ module Fingerly
     end
   end
 
-  # How many identifications fell in three trailing windows, this event
-  # included.
+  # A count over three trailing windows, this event included: identifications
+  # for +events+ and +ip_events+, distinct networks or countries for
+  # +distinct_networks+ and +distinct_countries+.
   class VelocityWindow
     # @return [Integer] in the last five minutes
     attr_reader :minutes_5
@@ -276,6 +277,13 @@ module Fingerly
     # @return [VelocityWindow, nil] identifications from this event's address,
     #   by any visitor, in this project, environment and platform
     attr_reader :ip_events
+    # @return [VelocityWindow, nil] distinct networks (an IPv4 /24 or an IPv6
+    #   /40) this visitor came from, this request's included; at most 48,
+    #   meaning 48 or more, and can rarely be one low
+    attr_reader :distinct_networks
+    # @return [VelocityWindow, nil] distinct countries this visitor came
+    #   from, this request's included; at most 16, meaning 16 or more
+    attr_reader :distinct_countries
 
     # The +velocity+ object of an event, or nil when the event has none.
     #
@@ -288,11 +296,15 @@ module Fingerly
     def initialize(payload)
       @events = VelocityWindow.from(payload["events"])
       @ip_events = VelocityWindow.from(payload["ip_events"])
+      @distinct_networks = VelocityWindow.from(payload["distinct_networks"])
+      @distinct_countries = VelocityWindow.from(payload["distinct_countries"])
       freeze
     end
 
     def inspect
-      "#<Fingerly::Velocity events=#{events.inspect} ip_events=#{ip_events.inspect}>"
+      "#<Fingerly::Velocity events=#{events.inspect} ip_events=#{ip_events.inspect} " \
+        "distinct_networks=#{distinct_networks.inspect} " \
+        "distinct_countries=#{distinct_countries.inspect}>"
     end
   end
 

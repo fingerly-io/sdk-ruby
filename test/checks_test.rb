@@ -63,7 +63,7 @@ class ChecksTest < Minitest::Test
     assert_same checks.vpn, checks[Fingerly::Signal::VPN]
   end
 
-  def test_reads_the_visitor_times_and_both_velocity_windows
+  def test_reads_the_visitor_times_and_every_velocity_window
     event = checks_event
 
     assert_equal Time.utc(2026, 9, 15, 8, 30, 0.123r), event.visitor.first_seen_at
@@ -75,6 +75,25 @@ class ChecksTest < Minitest::Test
     ip_events = event.velocity.ip_events
 
     assert_equal [2, 7, 40], [ip_events.minutes_5, ip_events.hours_1, ip_events.hours_24]
+    networks = event.velocity.distinct_networks
+
+    assert_equal [1, 2, 3], [networks.minutes_5, networks.hours_1, networks.hours_24]
+    countries = event.velocity.distinct_countries
+
+    assert_equal [1, 1, 2], [countries.minutes_5, countries.hours_1, countries.hours_24]
+  end
+
+  def test_velocity_without_distinct_windows_reads_them_as_absent
+    window = { "minutes_5" => 1, "hours_1" => 2, "hours_24" => 3 }
+    event = Fingerly::Event.new(
+      { "request_id" => "r", "occurred_at" => "2026-01-02T03:04:05Z",
+        "velocity" => { "events" => window, "ip_events" => window } }
+    )
+
+    assert_equal 3, event.velocity.events.hours_24
+    assert_equal 3, event.velocity.ip_events.hours_24
+    assert_nil event.velocity.distinct_networks
+    assert_nil event.velocity.distinct_countries
   end
 
   def test_reads_one_trigger_per_signal_with_its_group
@@ -181,13 +200,16 @@ class ChecksTest < Minitest::Test
     assert_nil lean.visitor.last_seen_at
     assert_nil lean.velocity.events
     assert_nil lean.velocity.ip_events
+    assert_nil lean.velocity.distinct_networks
+    assert_nil lean.velocity.distinct_countries
   end
 
   def test_everything_read_is_frozen
     event = checks_event
 
     [event.checks, event.checks.vpn, event.checks.others, event.checks.to_h, event.visitor,
-     event.velocity, event.velocity.events, event.triggers.first].each do |value|
+     event.velocity, event.velocity.events, event.velocity.distinct_networks,
+     event.triggers.first].each do |value|
       assert_predicate value, :frozen?, value.class.name
     end
   end

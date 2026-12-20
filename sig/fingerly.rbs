@@ -592,6 +592,8 @@ module Fingerly
   class Velocity
     attr_reader events: VelocityWindow?
     attr_reader ip_events: VelocityWindow?
+    attr_reader distinct_networks: VelocityWindow?
+    attr_reader distinct_countries: VelocityWindow?
 
     def self.from: (untyped) -> Velocity?
     def initialize: (Hash[String, untyped]) -> void

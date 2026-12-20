@@ -13,6 +13,10 @@
 - `Event#visitor` says when the visitor was first and last seen, and
   `Event#velocity` counts identifications of the visitor (`events`) and of the
   address (`ip_events`) over the last 5 minutes, hour and 24 hours.
+  `distinct_networks` and `distinct_countries` count, over the same windows,
+  the distinct networks (an IPv4 /24 or an IPv6 /40) and countries the visitor
+  came from, exact to the minute; they stop at 48 and 16, meaning that many or
+  more.
 - Triggers are one per signal that fired: `EventTrigger#signal` is the signal,
   such as `vpn_public`, and the new `EventTrigger#group` is the group it was
   scored under, such as `vpn`. Compare `group` with a group constant.

@@ -203,11 +203,20 @@ end
 new visitor), as of this event. Visitors are per project, so a visit in another
 environment counts. `event.velocity` counts identifications in three trailing
 windows (`minutes_5`, `hours_1`, `hours_24`), this event included: `events`
-for this visitor and `ip_events` for this address, by any visitor. Each of
-these is `nil` when the server does not send it.
+for this visitor and `ip_events` for this address, by any visitor.
+`distinct_networks` and `distinct_countries` have the same three windows and
+count the distinct networks (an IPv4 /24 or an IPv6 /40) and countries this
+visitor came from, this request's included. They are exact to the minute,
+while the hours windows of `events` and `ip_events` are bucketed and can reach
+a little further back. `distinct_networks` stops at 48, meaning 48 or more, and
+can rarely be one low; `distinct_countries` stops at 16, meaning 16 or more. A
+dual-stack visitor that alternates between IPv4 and IPv6, or one behind a relay
+that rotates its exits, counts each network. Each of these is `nil` when the
+server does not send it.
 
 ```ruby
 recent = event.velocity&.ip_events&.hours_1.to_i
+networks_today = event.velocity&.distinct_networks&.hours_24.to_i
 new_visitor = event.visitor && event.visitor.last_seen_at.nil?
 ```
 
