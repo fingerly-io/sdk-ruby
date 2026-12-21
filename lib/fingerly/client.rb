@@ -424,7 +424,7 @@ module Fingerly
     #
     # The checks run in this order and stop at the first failure, which
     # becomes {EventVerification#reason}: +not_found+, +too_old+ (older than
-    # +max_age_seconds+, or with no readable +occurred_at+), +tag_mismatch+
+    # +max_age_seconds+; a time in the future passes), +tag_mismatch+
     # (only when +tag+ is given), +unidentifiable+ (+visitor.identifiable+ is
     # false), +unscored+ (+risk+ is nil), then +already_consumed+ from the
     # consume, which runs last and only when everything else passed. The score
@@ -454,7 +454,7 @@ module Fingerly
         return EventVerification.new(reason: EventVerification::NOT_FOUND, event: nil)
       end
 
-      event = EventRead.new(payload, lenient_time: true).event
+      event = EventRead.new(payload).event
       reason = Events.failed_check(event, max_age_seconds, tag)
       return EventVerification.new(reason: reason || "", event: event) if reason || !consume
 
@@ -490,11 +490,8 @@ module Fingerly
     #
     # @api private
     def self.failed_check(event, max_age_seconds, tag)
-      occurred_at = event.occurred_at
-      # A future time passes; a missing or unreadable one fails closed.
-      if occurred_at.nil? || Time.now - occurred_at > max_age_seconds
-        return EventVerification::TOO_OLD
-      end
+      # A future time passes.
+      return EventVerification::TOO_OLD if Time.now - event.occurred_at > max_age_seconds
 
       return EventVerification::TAG_MISMATCH if tag && (event.tag || "") != tag
       return EventVerification::UNIDENTIFIABLE unless event.visitor.identifiable?

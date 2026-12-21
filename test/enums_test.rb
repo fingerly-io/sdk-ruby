@@ -47,7 +47,7 @@ class EnumsTest < Minitest::Test
       billing.status_changed usage.daily_settled webhook.test
     ],
     Fingerly::WebhookEnvironment => %w[live test],
-    Fingerly::EventState => %w[pending enriched unavailable],
+    Fingerly::EventState => %w[enriched unavailable],
     Fingerly::StateReason => %w[
       no-ip-database client-address-unusable ip-database-not-loaded
       ip-database-record-unreadable no-enricher-configured unknown
@@ -177,8 +177,7 @@ class EnumsTest < Minitest::Test
     assert_equal Fingerly::StateReason::ALL, enum.call("EventObject", "state_reason")
     assert_equal Fingerly::Anonymity::ALL, enum.call("EventNetwork", "anonymity")
     assert_equal Fingerly::Environment::ALL, enum.call("EventObject", "environment")
-    assert_equal Fingerly::EventState::ALL - [Fingerly::EventState::PENDING],
-                 enum.call("EventObject", "state")
+    assert_equal Fingerly::EventState::ALL, enum.call("EventObject", "state")
     assert_equal Fingerly::Platform::ALL, enum.call("EventDevice", "platform")
     assert_equal Fingerly::DeviceKind::ALL, enum.call("EventDevice", "kind")
     assert_equal Fingerly::OperatingSystem::ALL, enum.call("EventDevice", "os")

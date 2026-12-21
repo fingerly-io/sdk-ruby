@@ -446,9 +446,7 @@ module Fingerly
     attr_reader :request_id
     # @return [String] the project of the key that sent the report
     attr_reader :project_id
-    # @return [Time, nil] when the identification happened. Never nil from
-    #   {Events#get}, {Events#list} or a webhook; nil only inside
-    #   {Events#verify}, which answers +too_old+ for an unreadable time.
+    # @return [Time] when the identification happened
     attr_reader :occurred_at
     # @return [String] +production+, +staging+ or +development+; see
     #   {Environment}
@@ -485,19 +483,13 @@ module Fingerly
     #   were identified; nil when nothing was counted
     attr_reader :velocity
 
-    # @param lenient_time [Boolean] keeps a malformed +occurred_at+ as nil
-    #   rather than raising, for {Events#verify}, which answers +too_old+ for it
     # @api private
     # @raise [Error] if the event is not an event object of the documented shape
-    def initialize(payload, lenient_time: false)
+    def initialize(payload)
       super(payload, WHAT)
       @request_id = Models.string_field(payload, "request_id", WHAT)
       @project_id = Models.string_field(payload, "project_id", WHAT)
-      @occurred_at = if lenient_time
-                       Models.rfc3339(Models.field(payload, "occurred_at", WHAT))
-                     else
-                       Models.time_field(payload, "occurred_at", WHAT)
-                     end
+      @occurred_at = Models.time_field(payload, "occurred_at", WHAT)
       @environment = Models.string_field(payload, "environment", WHAT)
       @origin = Models.string_field(payload, "origin", WHAT, null: true)
       @tag = Models.string_field(payload, "tag", WHAT, null: true)
@@ -554,11 +546,9 @@ module Fingerly
 
     # @api private
     # @raise [Error] if the body is not an event read of the documented shape
-    def initialize(payload, lenient_time: false)
+    def initialize(payload)
       super(payload, WHAT)
-      @event = Models.object_field(payload, "event", WHAT) do |hash|
-        EventObject.new(hash, lenient_time: lenient_time)
-      end
+      @event = Models.part(payload, "event", WHAT, EventObject)
       @has_document = Models.boolean_field(payload, "has_document", WHAT)
       @consumed_at = Models.time_field(payload, "consumed_at", WHAT, null: true)
       @document = Models.object_field(payload, "document", WHAT, null: true) { |hash| hash }

@@ -144,13 +144,16 @@ class VerifyTest < Minitest::Test
     end
   end
 
-  def test_an_unreadable_or_missing_time_is_too_old
-    ["yesterday", "2026-11-17", nil, 17].each do |value|
-      FakeAPI.run(routes(event.merge("occurred_at" => value))) do |api|
-        result = client(api).events.verify(REQUEST_ID)
-
-        assert_equal "too_old", result.reason, "occurred_at #{value.inspect}"
-        assert_nil result.event.occurred_at
+  # occurred_at is required like every other key, so an answer without a
+  # readable one is an invalid response, not an old event.
+  def test_an_unreadable_or_missing_time_is_an_invalid_response
+    [event.merge("occurred_at" => "yesterday"), event.merge("occurred_at" => "2026-11-17"),
+     event.merge("occurred_at" => nil), event.merge("occurred_at" => 17),
+     event.except("occurred_at")].each do |payload|
+      FakeAPI.run(routes(payload)) do |api|
+        assert_raises(Fingerly::Error, payload["occurred_at"].inspect) do
+          client(api).events.verify(REQUEST_ID)
+        end
         assert_equal 0, consumes(api)
       end
     end

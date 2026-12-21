@@ -14,7 +14,10 @@
   `identification.completed` and `visitor.suspect`, a `Fingerly::Refusal` for
   `identification.refused`, and the plain `Hash` for any other type.
 - `events.verify` answers `unidentifiable` when `event.visitor.identifiable?`
-  is false and `unscored` when `event.risk` is `nil`.
+  is false and `unscored` when `event.risk` is `nil`. Like every other key,
+  a missing or unreadable `occurred_at` raises `Fingerly::Error`.
+- `Fingerly::EventState` lists `ENRICHED` and `UNAVAILABLE`; an event still
+  being recorded raises `APIError` with `pending?`.
 - New constants `Fingerly::StateReason` and `Fingerly::Anonymity` (with
   `NONE`); the group `Signal::INSTRUMENTATION_DETECTED` and the signal
   `Signal::INSTRUMENTATION`.

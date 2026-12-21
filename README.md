@@ -308,7 +308,7 @@ missing from the module's frozen `ALL` array.
 | `Fingerly::Confidence` | `EventFiredSignal#confidence`, `EventSignalGroup#confidence` | `LOW`, `MEDIUM`, `HIGH` |
 | `Fingerly::CheckResult` | `EventSignalGroup#result` | `FOUND`, `NOT_FOUND`, `NOT_CHECKED` |
 | `Fingerly::CheckReason` | `EventSignalGroup#reason`, which the API can add values to, so keep a default branch | `NO_HISTORY`, `LEARNING`, `NOT_IN_REPORT`, `NOT_SUPPORTED` |
-| `Fingerly::EventState` | `EventObject#state` | `ENRICHED`, `UNAVAILABLE`, and `PENDING`, which a read raises as `pending?` |
+| `Fingerly::EventState` | `EventObject#state` | `ENRICHED`, `UNAVAILABLE`; an event still being recorded raises `APIError` with `pending?` instead |
 | `Fingerly::StateReason` | `EventObject#state_reason`, which the API can add values to, so keep a default branch | `NO_IP_DATABASE`, `CLIENT_ADDRESS_UNUSABLE`, `IP_DATABASE_NOT_LOADED`, `IP_DATABASE_RECORD_UNREADABLE`, `NO_ENRICHER_CONFIGURED`, `UNKNOWN` |
 | `Fingerly::Environment` | `EventObject#environment` | `PRODUCTION`, `STAGING`, `DEVELOPMENT` |
 | `Fingerly::Platform` | `EventDevice#platform` | `WEB`, `ANDROID`, `IOS` |
@@ -370,7 +370,7 @@ is `result.reason` (`""` when `result.ok?`), with a constant on
 1. `not_found` (`NOT_FOUND`): the request id was never issued, or the event is
    past retention. `result.event` is `nil` for this reason only.
 2. `too_old` (`TOO_OLD`): the event occurred more than `max_age_seconds`
-   ago (300 by default), or carries no readable `occurred_at`.
+   ago (300 by default). A time in the future passes.
 3. `tag_mismatch` (`TAG_MISMATCH`): `tag:` was given and the event's tag is not
    exactly it. Without `tag:` nothing is compared; an empty tag raises
    `Fingerly::ConfigurationError`.

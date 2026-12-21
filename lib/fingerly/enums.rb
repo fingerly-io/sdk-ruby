@@ -266,15 +266,14 @@ module Fingerly
     ALL = [LIVE, TEST].freeze
   end
 
-  # An event's +state+: enriched, or unavailable when the network lookup
-  # could not run. +PENDING+ is accepted and not yet written; an event read
-  # answers it as a pending error rather than as an event.
+  # An event's +state+: {EventObject#state}. Enriched, or unavailable when the
+  # address could not be looked up. An event still being recorded is not an
+  # event yet: its read raises an {APIError} whose +pending?+ is true.
   module EventState
-    PENDING = "pending"
     ENRICHED = "enriched"
     UNAVAILABLE = "unavailable"
 
-    ALL = [PENDING, ENRICHED, UNAVAILABLE].freeze
+    ALL = [ENRICHED, UNAVAILABLE].freeze
   end
 
   # Why an event is {EventState::UNAVAILABLE}: {EventObject#state_reason}, nil

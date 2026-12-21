@@ -247,7 +247,6 @@ module Fingerly
   end
 
   module EventState
-    PENDING: String
     ENRICHED: String
     UNAVAILABLE: String
     ALL: Array[String]
@@ -691,7 +690,7 @@ module Fingerly
 
     attr_reader request_id: String
     attr_reader project_id: String
-    attr_reader occurred_at: Time?
+    attr_reader occurred_at: Time
     attr_reader environment: String
     attr_reader origin: String?
     attr_reader tag: String?
@@ -706,7 +705,7 @@ module Fingerly
     attr_reader network: EventNetwork?
     attr_reader velocity: EventVelocity?
 
-    def initialize: (untyped, ?lenient_time: bool) -> void
+    def initialize: (untyped) -> void
     def scored?: () -> bool
 
     private
@@ -722,7 +721,7 @@ module Fingerly
     attr_reader consumed_at: Time?
     attr_reader document: Hash[String, untyped]?
 
-    def initialize: (untyped, ?lenient_time: bool) -> void
+    def initialize: (untyped) -> void
     def has_document?: () -> bool
     def consumed?: () -> bool
   end
