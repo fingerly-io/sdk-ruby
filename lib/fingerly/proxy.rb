@@ -262,9 +262,7 @@ module Fingerly
       cors = cors_headers(origin)
 
       # Methods are case-sensitive in HTTP: +post+ is not +POST+.
-      if !@allowed_origins.empty? && request.request_method == "OPTIONS"
-        return preflight(origin, cors)
-      end
+      return preflight(cors) if request.request_method == "OPTIONS" && !cors.empty?
 
       unless request.request_method == "POST"
         allow = @allowed_origins.empty? ? "POST" : "POST, OPTIONS"
@@ -443,7 +441,7 @@ module Fingerly
 
     def normalize_origins(origins)
       Array(origins).filter_map do |origin|
-        candidate = origin.to_s.strip
+        candidate = origin.to_s.strip.sub(%r{/+\z}, "")
         candidate if !candidate.empty? && Config.header_safe?(candidate)
       end.uniq.freeze
     end
@@ -462,9 +460,7 @@ module Fingerly
       }
     end
 
-    def preflight(origin, cors)
-      return refuse(403, "Forbidden") if origin && cors.empty?
-
+    def preflight(cors)
       headers = { "cache-control" => "no-store", "allow" => "POST, OPTIONS" }.merge(cors)
       [204, headers, []]
     end

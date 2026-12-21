@@ -887,7 +887,7 @@ class ProxyTest < Minitest::Test
   def test_handles_configured_cross_origin_cors_preflight_and_post
     FakeAPI.run(FakeAPI.json(200, "{}")) do |api|
       proxy = Fingerly::Proxy.new(
-        proxy_key: PROXY_KEY, path: PATH, allowed_origins: ["https://app.example"],
+        proxy_key: PROXY_KEY, path: PATH, allowed_origins: ["https://app.example/"],
         upstream: api.origin, allow_insecure_loopback: true, logger: QUIET,
         client_ip: ->(_r) { "203.0.113.7" }
       )
@@ -900,9 +900,13 @@ class ProxyTest < Minitest::Test
       assert_includes pre.headers["access-control-allow-headers"], "x-fingerly-sdk-platform"
       assert_includes pre.headers["access-control-expose-headers"], "retry-after"
 
-      forbidden = mock.options(PATH, "HTTP_ORIGIN" => "https://evil.example")
+      [{ "HTTP_ORIGIN" => "https://evil.example" }, {}].each do |headers|
+        refused = mock.options(PATH, headers)
 
-      assert_equal 403, forbidden.status
+        assert_equal 405, refused.status
+        assert_equal "POST, OPTIONS", refused.headers["allow"]
+        assert_nil refused.headers["access-control-allow-origin"]
+      end
 
       accepted = mock.post(
         PATH, input: "{}", "HTTP_X_API_KEY" => PUBLIC_KEY, "HTTP_ORIGIN" => "https://app.example"

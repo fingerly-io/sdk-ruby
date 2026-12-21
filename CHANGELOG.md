@@ -21,6 +21,9 @@
 - New constants `Fingerly::StateReason` and `Fingerly::Anonymity` (with
   `NONE`); the group `Signal::INSTRUMENTATION_DETECTED` and the signal
   `Signal::INSTRUMENTATION`.
+- With allowed origins set, the proxy answers a preflight from any other
+  origin, and an `OPTIONS` without an `Origin`, with `405`.
+- An entry of `allowed_origins:` may end in a slash.
 
 ## 0.9.0
 

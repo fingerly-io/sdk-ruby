@@ -686,13 +686,12 @@ class ProxyHardeningTest < Minitest::Test
       plain = build(api.origin)
       answers = {
         404 => plain.call(env_for("/other")),
-        405 => plain.call(env_for(method: "GET")),
+        405 => cors.call(env_for(method: "OPTIONS", "HTTP_ORIGIN" => "https://evil.example")),
         401 => plain.call(env_for("HTTP_X_API_KEY" => nil)),
         400 => plain.call(env_for("HTTP_ORIGIN" => nil)),
         413 => plain.call(env_for(body: "a" * ((1 << 20) + 1))),
         500 => build(api.origin, client_ip: ->(_r) { "nope" }).call(env_for),
-        204 => cors.call(env_for(method: "OPTIONS", "HTTP_ORIGIN" => "https://app.example")),
-        403 => cors.call(env_for(method: "OPTIONS", "HTTP_ORIGIN" => "https://evil.example"))
+        204 => cors.call(env_for(method: "OPTIONS", "HTTP_ORIGIN" => "https://app.example"))
       }
       answers.each do |expected, response|
         assert_equal expected, response[0]
