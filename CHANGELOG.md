@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0
+
+- The API is stable from this release, and the gem follows semantic
+  versioning.
+- `events.get` returns a `Fingerly::EventRead` (`event`, `has_document?`,
+  `consumed_at`, `document`) and `events.list` a `Fingerly::EventList` (`rows`,
+  `page`, `page_size`). Both carry the grouped `Fingerly::EventObject`:
+  `visitor`, `risk`, `signals` (one `EventSignalGroup` per group, with the
+  signals that `fired`), `device`, `sdk`, `network` and `velocity`, every key
+  always present and `nil` where it has no value.
+- `Webhooks.parse` types `data`: an `EventObject` for
+  `identification.completed` and `visitor.suspect`, a `Fingerly::Refusal` for
+  `identification.refused`, and the plain `Hash` for any other type.
+- `events.verify` answers `unidentifiable` when `event.visitor.identifiable?`
+  is false and `unscored` when `event.risk` is `nil`.
+- New constants `Fingerly::StateReason` and `Fingerly::Anonymity` (with
+  `NONE`); the group `Signal::INSTRUMENTATION_DETECTED` and the signal
+  `Signal::INSTRUMENTATION`.
+
 ## 0.9.0
 
 - `Event#checks` says, for each group that applies on the event's platform,

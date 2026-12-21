@@ -2,5 +2,5 @@
 
 module Fingerly
   # The SDK version, reported to the API on every request.
-  VERSION = "0.9.0"
+  VERSION = "1.0.0"
 end
