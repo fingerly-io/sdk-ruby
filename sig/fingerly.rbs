@@ -129,7 +129,7 @@ module Fingerly
     APP_CLONER: String
     JAILBREAK: String
     SIMULATOR: String
-    FRIDA: String
+    INSTRUMENTATION: String
     MITM_ATTACK: String
     ACTIVE_CALL: String
     ATTESTATION_MISSING: String
@@ -156,7 +156,7 @@ module Fingerly
     JAILBROKEN_DEVICE: String
     ROOTED_DEVICE: String
     CLONED_APP: String
-    FRIDA_DETECTED: String
+    INSTRUMENTATION_DETECTED: String
     BROWSER_TAMPERING: String
     BOT: String
     INCOGNITO_MODE: String
@@ -253,6 +253,16 @@ module Fingerly
     ALL: Array[String]
   end
 
+  module StateReason
+    NO_IP_DATABASE: String
+    CLIENT_ADDRESS_UNUSABLE: String
+    IP_DATABASE_NOT_LOADED: String
+    IP_DATABASE_RECORD_UNREADABLE: String
+    NO_ENRICHER_CONFIGURED: String
+    UNKNOWN: String
+    ALL: Array[String]
+  end
+
   module Environment
     PRODUCTION: String
     STAGING: String
@@ -267,12 +277,13 @@ module Fingerly
     ALL: Array[String]
   end
 
-  module AnonymityNetwork
+  module Anonymity
     TOR: String
     RELAY: String
     VPN: String
     PROXY: String
     HOSTING: String
+    NONE: String
     ALL: Array[String]
   end
 
@@ -485,175 +496,263 @@ module Fingerly
     def declared?: () -> bool
   end
 
-  class EventTrigger
-    SIGNAL_ATTESTATION_FAILED: String
-    SIGNAL_ATTESTATION_MISSING: String
-    SIGNAL_ATTESTATION_DOWNGRADE: String
-    SIGNAL_DEVICE_INCONSISTENT: String
-    SIGNAL_REPORT_INCOMPLETE: String
-    SIGNAL_PROBE_ERRORS: String
-    SIGNAL_FETCH_METADATA_MISSING: String
-    SIGNAL_WEB_TICKET_MISSING: String
-    SIGNAL_WEB_TICKET_INVALID: String
-    SIGNAL_TAMPERING: String
-    SIGNAL_BROWSER_TAMPERING: String
-    SIGNAL_CUSTOM_ROOT_CA: String
-    SIGNAL_SECONDARY_USER_PROFILE: String
-    V3_SIGNALS: Array[String]
+  class EventPart
+    attr_reader raw: Hash[String, untyped]
 
-    attr_reader signal: String?
-    attr_reader group: String?
+    def initialize: (untyped, String) -> void
+    def inspect: () -> String
+  end
+
+  class EventPage < EventPart
+    attr_reader host: String
+    attr_reader path: String
+
+    def initialize: (untyped) -> void
+  end
+
+  class EventVisitor < EventPart
+    WHAT: String
+
+    attr_reader id: String?
+    attr_reader kind: String
+    attr_reader identifiable: bool
+    attr_reader is_new: bool
+    attr_reader confidence: Integer
+    attr_reader first_seen_at: Time?
+    attr_reader last_seen_at: Time?
+    attr_reader ai: AiAgent?
+
+    def initialize: (untyped) -> void
+    def identifiable?: () -> bool
+    def new?: () -> bool
+  end
+
+  class EventRisk < EventPart
+    WHAT: String
+
+    attr_reader score: Integer
+    attr_reader level: String
+    attr_reader threshold: Integer?
+
+    def initialize: (untyped) -> void
+  end
+
+  class EventFiredSignal < EventPart
+    WHAT: String
+
+    attr_reader signal: String
     attr_reader weight: Integer
     attr_reader confidence: String?
 
-    def initialize: (Hash[String, untyped]) -> void
+    def initialize: (untyped) -> void
   end
 
-  class Check
+  class EventSignalGroup < EventPart
+    WHAT: String
+
     attr_reader result: String
-    attr_reader reason: String?
     attr_reader confidence: String?
     attr_reader partial: bool
+    attr_reader reason: String?
+    attr_reader fired: Array[EventFiredSignal]
 
-    def self.from: (untyped) -> Check?
-    def initialize: (Hash[String, untyped]) -> void
+    def initialize: (untyped) -> void
+    def found?: () -> bool
     def partial?: () -> bool
   end
 
-  class Checks
-    include Enumerable[[String, Check]]
+  class EventSignals < EventPart
+    include Enumerable[[String, EventSignalGroup?]]
 
     GROUPS: Array[String]
 
-    attr_reader tor: Check?
-    attr_reader ios_simulator: Check?
-    attr_reader mitm_attack: Check?
-    attr_reader frida_detected: Check?
-    attr_reader virtual_machine: Check?
-    attr_reader remote_control: Check?
-    attr_reader datacenter_proxy: Check?
-    attr_reader ip_blocklist: Check?
-    attr_reader rooted_device: Check?
-    attr_reader bootloader_unlocked: Check?
-    attr_reader jailbroken_device: Check?
-    attr_reader android_emulator: Check?
-    attr_reader cloned_app: Check?
-    attr_reader browser_tampering: Check?
-    attr_reader fingerprint_suppressed: Check?
-    attr_reader identity_obfuscated: Check?
-    attr_reader developer_tools: Check?
-    attr_reader device_farm: Check?
-    attr_reader bot: Check?
-    attr_reader ip_reputation: Check?
-    attr_reader residential_proxy: Check?
-    attr_reader privacy_settings: Check?
-    attr_reader embedded_web_view: Check?
-    attr_reader high_activity: Check?
-    attr_reader location_spoofing: Check?
-    attr_reader vpn: Check?
-    attr_reader incognito_mode: Check?
-    attr_reader active_call: Check?
-    attr_reader attestation_missing: Check?
-    attr_reader attestation_failed: Check?
-    attr_reader device_inconsistent: Check?
-    attr_reader report_incomplete: Check?
-    attr_reader custom_root_ca: Check?
-    attr_reader secondary_user_profile: Check?
-    attr_reader private_profile: Check?
-    attr_reader network_anomaly: Check?
-    attr_reader others: Hash[String, Check]
+    attr_reader tor: EventSignalGroup?
+    attr_reader ios_simulator: EventSignalGroup?
+    attr_reader mitm_attack: EventSignalGroup?
+    attr_reader instrumentation_detected: EventSignalGroup?
+    attr_reader virtual_machine: EventSignalGroup?
+    attr_reader remote_control: EventSignalGroup?
+    attr_reader datacenter_proxy: EventSignalGroup?
+    attr_reader ip_blocklist: EventSignalGroup?
+    attr_reader rooted_device: EventSignalGroup?
+    attr_reader bootloader_unlocked: EventSignalGroup?
+    attr_reader jailbroken_device: EventSignalGroup?
+    attr_reader android_emulator: EventSignalGroup?
+    attr_reader cloned_app: EventSignalGroup?
+    attr_reader browser_tampering: EventSignalGroup?
+    attr_reader fingerprint_suppressed: EventSignalGroup?
+    attr_reader identity_obfuscated: EventSignalGroup?
+    attr_reader developer_tools: EventSignalGroup?
+    attr_reader device_farm: EventSignalGroup?
+    attr_reader bot: EventSignalGroup?
+    attr_reader ip_reputation: EventSignalGroup?
+    attr_reader residential_proxy: EventSignalGroup?
+    attr_reader privacy_settings: EventSignalGroup?
+    attr_reader embedded_web_view: EventSignalGroup?
+    attr_reader high_activity: EventSignalGroup?
+    attr_reader location_spoofing: EventSignalGroup?
+    attr_reader vpn: EventSignalGroup?
+    attr_reader incognito_mode: EventSignalGroup?
+    attr_reader active_call: EventSignalGroup?
+    attr_reader attestation_missing: EventSignalGroup?
+    attr_reader attestation_failed: EventSignalGroup?
+    attr_reader device_inconsistent: EventSignalGroup?
+    attr_reader report_incomplete: EventSignalGroup?
+    attr_reader custom_root_ca: EventSignalGroup?
+    attr_reader secondary_user_profile: EventSignalGroup?
+    attr_reader private_profile: EventSignalGroup?
+    attr_reader network_anomaly: EventSignalGroup?
+    attr_reader others: Hash[String, EventSignalGroup?]
 
-    def self.from: (untyped) -> Checks?
-    def initialize: (Hash[untyped, untyped]) -> void
-    def []: (String) -> Check?
-    def each: () { ([String, Check]) -> void } -> Hash[String, Check]
-            | () -> Enumerator[[String, Check], Hash[String, Check]]
-    def to_h: () -> Hash[String, Check]
+    def initialize: (untyped) -> void
+    def []: (String) -> EventSignalGroup?
+    def each: () { ([String, EventSignalGroup?]) -> void } -> Hash[String, EventSignalGroup?]
+            | () -> Enumerator[[String, EventSignalGroup?], Hash[String, EventSignalGroup?]]
+    def to_h: () -> Hash[String, EventSignalGroup?]
   end
 
-  class VisitorTimes
-    attr_reader first_seen_at: Time
-    attr_reader last_seen_at: Time?
+  class EventDeviceAgent < EventPart
+    attr_reader name: String
+    attr_reader version: String?
 
-    def self.from: (untyped) -> VisitorTimes?
-    def initialize: (Time, Time?) -> void
+    def initialize: (untyped) -> void
   end
 
-  class VelocityWindow
-    attr_reader minutes_5: Integer
-    attr_reader hours_1: Integer
-    attr_reader hours_24: Integer
+  class EventDevice < EventPart
+    WHAT: String
 
-    def self.from: (untyped) -> VelocityWindow?
-    def self.count: (untyped) -> Integer
-    def initialize: (Hash[String, untyped]) -> void
-  end
-
-  class Velocity
-    attr_reader events: VelocityWindow?
-    attr_reader ip_events: VelocityWindow?
-    attr_reader distinct_networks: VelocityWindow?
-    attr_reader distinct_countries: VelocityWindow?
-
-    def self.from: (untyped) -> Velocity?
-    def initialize: (Hash[String, untyped]) -> void
-  end
-
-  class Event
-    STRING_FIELDS: Array[String]
-
-    attr_reader request_id: String?
-    attr_reader project_id: String?
-    attr_reader visitor_id: String?
-    attr_reader state: String?
-    attr_reader reason: String?
-    attr_reader environment: String?
-    attr_reader platform: String?
-    attr_reader sdk_platform: String?
-    attr_reader sdk_version: String?
-    attr_reader origin: String?
-    attr_reader url_host: String?
-    attr_reader url_path: String?
-    attr_reader tag: String?
-    attr_reader ip_network: String?
-    attr_reader country_code: String?
-    attr_reader country_name: String?
-    attr_reader asn: String?
-    attr_reader asn_name: String?
-    attr_reader anonymity_network: String?
-    attr_reader agent: String?
-    attr_reader agent_version: String?
+    attr_reader platform: String
+    attr_reader kind: String?
     attr_reader os: String?
-    attr_reader device_kind: String?
-    attr_reader visitor_kind: String?
-    attr_reader suspect_level: String?
+    attr_reader agent: EventDeviceAgent?
 
-    attr_reader occurred_at: Time?
-    attr_reader suspect_score: Integer?
-    attr_reader triggers: Array[EventTrigger]
-    attr_reader checks: Checks?
-    attr_reader visitor: VisitorTimes?
-    attr_reader velocity: Velocity?
-    attr_reader ai: AiAgent?
-    attr_reader document: Hash[String, untyped]?
-    attr_reader raw: Hash[String, untyped]
-
-    def initialize: (Hash[String, untyped], ?lenient_time: bool) -> void
-    def has_document?: () -> bool
-    def scored?: () -> bool
+    def initialize: (untyped) -> void
   end
 
-  class EventPage
-    include Enumerable[Event]
+  class EventSdk < EventPart
+    WHAT: String
 
-    attr_reader rows: Array[Event]
+    attr_reader platform: String
+    attr_reader version: String
+    attr_reader key_id: String
+
+    def initialize: (untyped) -> void
+  end
+
+  class EventAsn < EventPart
+    attr_reader number: Integer
+    attr_reader name: String?
+
+    def initialize: (untyped) -> void
+  end
+
+  class EventLocation < EventPart
+    attr_reader country_code: String
+    attr_reader country_name: String
+
+    def initialize: (untyped) -> void
+  end
+
+  class EventNetwork < EventPart
+    WHAT: String
+
+    attr_reader ip_network: String
+    attr_reader asn: EventAsn?
+    attr_reader location: EventLocation?
+    attr_reader anonymity: String?
+
+    def initialize: (untyped) -> void
+  end
+
+  class EventVelocityWindow < EventPart
+    WHAT: String
+
+    attr_reader events: Integer?
+    attr_reader ip_events: Integer?
+    attr_reader distinct_networks: Integer?
+    attr_reader distinct_countries: Integer?
+
+    def initialize: (untyped) -> void
+  end
+
+  class EventVelocity < EventPart
+    WHAT: String
+
+    attr_reader minutes_5: EventVelocityWindow
+    attr_reader hours_1: EventVelocityWindow
+    attr_reader hours_24: EventVelocityWindow
+
+    def initialize: (untyped) -> void
+  end
+
+  class EventObject < EventPart
+    WHAT: String
+
+    attr_reader request_id: String
+    attr_reader project_id: String
+    attr_reader occurred_at: Time?
+    attr_reader environment: String
+    attr_reader origin: String?
+    attr_reader tag: String?
+    attr_reader state: String
+    attr_reader state_reason: String?
+    attr_reader page: EventPage?
+    attr_reader visitor: EventVisitor
+    attr_reader risk: EventRisk?
+    attr_reader signals: EventSignals?
+    attr_reader device: EventDevice
+    attr_reader sdk: EventSdk
+    attr_reader network: EventNetwork?
+    attr_reader velocity: EventVelocity?
+
+    def initialize: (untyped, ?lenient_time: bool) -> void
+    def scored?: () -> bool
+
+    private
+
+    def read_parts: (Hash[String, untyped]) -> void
+  end
+
+  class EventRead < EventPart
+    WHAT: String
+
+    attr_reader event: EventObject
+    attr_reader has_document: bool
+    attr_reader consumed_at: Time?
+    attr_reader document: Hash[String, untyped]?
+
+    def initialize: (untyped, ?lenient_time: bool) -> void
+    def has_document?: () -> bool
+    def consumed?: () -> bool
+  end
+
+  class EventList < EventPart
+    include Enumerable[EventObject]
+
+    WHAT: String
+
+    attr_reader rows: Array[EventObject]
     attr_reader page: Integer
     attr_reader page_size: Integer
-    attr_reader raw: Hash[String, untyped]
 
-    def initialize: (Hash[String, untyped]) -> void
-    def each: () { (Event) -> void } -> Array[Event]
-            | () -> Enumerator[Event, Array[Event]]
+    def initialize: (untyped) -> void
+    def each: () { (EventObject) -> void } -> Array[EventObject]
+            | () -> Enumerator[EventObject, Array[EventObject]]
+  end
+
+  class Refusal < EventPart
+    WHAT: String
+
+    attr_reader request_id: String
+    attr_reader sdk_key_id: String
+    attr_reader project_id: String?
+    attr_reader reason: String
+    attr_reader status: Integer
+    attr_reader retry_after_seconds: Integer?
+    attr_reader scope: String?
+    attr_reader suppressed: Integer
+
+    def initialize: (untyped) -> void
   end
 
   class EventConsumption
@@ -677,9 +776,9 @@ module Fingerly
 
     attr_reader ok: bool
     attr_reader reason: String
-    attr_reader event: Event?
+    attr_reader event: EventObject?
 
-    def initialize: (reason: String, event: Event?) -> void
+    def initialize: (reason: String, event: EventObject?) -> void
     def ok?: () -> bool
   end
 
@@ -703,15 +802,18 @@ module Fingerly
   end
 
   class WebhookEvent
+    EVENT_TYPES: Array[String]
+
     attr_reader id: String?
     attr_reader type: String?
     attr_reader version: Integer?
     attr_reader organization_id: String?
     attr_reader environment: String?
     attr_reader created_at: Time?
-    attr_reader data: Hash[String, untyped]
+    attr_reader data: EventObject | Refusal | Hash[String, untyped]
     attr_reader raw: Hash[String, untyped]
 
+    def self.data: (String?, untyped) -> (EventObject | Refusal | Hash[String, untyped])
     def initialize: (Hash[String, untyped]) -> void
   end
 
@@ -884,7 +986,7 @@ module Fingerly
 
   class Events
     def initialize: (Client) -> void
-    def get: (String) -> Event
+    def get: (String) -> EventRead
     def list: (
       ?from: Time?,
       ?to: Time?,
@@ -896,7 +998,7 @@ module Fingerly
       ?ai_agent: String?,
       ?ai_provider: String?,
       ?ai_purpose: String?
-    ) -> EventPage
+    ) -> EventList
     DEFAULT_MAX_AGE_SECONDS: Integer
 
     def consume: (String) -> EventConsumption
@@ -907,7 +1009,7 @@ module Fingerly
       ?consume: bool
     ) -> EventVerification
     def self.verify_options: (untyped, untyped, untyped) -> void
-    def self.failed_check: (Event, Integer, String?) -> String?
+    def self.failed_check: (EventObject, Integer, String?) -> String?
     def self.segment: (untyped) -> String
     def self.escape: (untyped) -> String
     def self.instant: (Time) -> String

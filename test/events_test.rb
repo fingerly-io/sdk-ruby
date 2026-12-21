@@ -4,43 +4,57 @@ require "test_helper"
 
 class EventsTest < Minitest::Test
   SECRET_KEY = "fly_sk_staging_abc123"
-  EVENT_JSON = '{"request_id":"r1","visitor_id":"v1",' \
-               '"occurred_at":"2026-01-02T03:04:05Z","extra":1}'
+  EVENT_JSON = Fixtures.event_read_json("r1", "occurred_at" => "2026-01-02T03:04:05.000Z",
+                                              "extra" => 1)
   EMPTY_PAGE = '{"rows":[],"page":1,"page_size":50}'
   NOT_FOUND = '{"error":{"code":"event_not_found"},"request_id":"trace"}'
   PENDING = '{"error":{"code":"event_pending"},"request_id":"trace"}'
 
   def test_keeps_the_response_body_as_it_arrived
     FakeAPI.run(FakeAPI.json(200, EVENT_JSON)) do |api|
-      event = client(api).events.get("r1")
+      read = client(api).events.get("r1")
 
       # A field this SDK does not know about is still reachable.
-      assert_equal 1, event.raw["extra"]
-      assert_equal Time.utc(2026, 1, 2, 3, 4, 5), event.occurred_at
+      assert_equal 1, read.event.raw["extra"]
+      assert_equal JSON.parse(EVENT_JSON), read.raw
+      assert_equal Time.utc(2026, 1, 2, 3, 4, 5), read.event.occurred_at
+    end
+  end
+
+  def test_reads_the_event_and_what_sits_beside_it
+    FakeAPI.run(FakeAPI.json(200, Fixtures.event_read_json)) do |api|
+      read = client(api).events.get("r1")
+
+      assert_instance_of Fingerly::EventRead, read
+      assert_instance_of Fingerly::EventObject, read.event
+      refute_predicate read, :has_document?
+      refute_predicate read, :consumed?
+      assert_nil read.consumed_at
+      assert_nil read.document
+    end
+
+    archived = JSON.generate(Fixtures.body("event_read_archived"))
+    FakeAPI.run(FakeAPI.json(200, archived)) do |api|
+      read = client(api).events.get("r1")
+
+      assert_predicate read, :has_document?
+      assert_predicate read, :consumed?
+      assert_equal Time.utc(2026, 9, 17, 12, 1, 0), read.consumed_at
+      assert_equal 1, read.document["schema"]
     end
   end
 
   def test_exposes_the_project_the_event_belongs_to
     project_id = "0199a963-e400-7000-8000-0000000000a1"
-    event = JSON.generate("request_id" => "r1", "project_id" => project_id,
-                          "visitor_id" => "v1", "occurred_at" => "2026-01-02T03:04:05Z")
-    page = "{\"rows\":[#{event}],\"page\":1,\"page_size\":1}"
+    event = Fixtures.event("request_id" => "r1", "project_id" => project_id)
+    page = JSON.generate("rows" => [event], "page" => 1, "page_size" => 1)
 
-    FakeAPI.run(FakeAPI.json(200, event)) do |api|
-      assert_equal project_id, client(api).events.get("r1").project_id
+    FakeAPI.run(FakeAPI.json(200,
+                             Fixtures.event_read_json("r1", "project_id" => project_id))) do |api|
+      assert_equal project_id, client(api).events.get("r1").event.project_id
     end
     FakeAPI.run(FakeAPI.json(200, page)) do |api|
       assert_equal [project_id], client(api).events.list.map(&:project_id)
-    end
-  end
-
-  # Older servers do not send project_id.
-  def test_reads_an_event_without_a_project_id
-    FakeAPI.run(FakeAPI.json(200, EVENT_JSON)) do |api|
-      event = client(api).events.get("r1")
-
-      assert_nil event.project_id
-      assert_equal "r1", event.request_id
     end
   end
 
@@ -84,7 +98,7 @@ class EventsTest < Minitest::Test
     event = Fingerly::Client.new(
       secret_key: SECRET_KEY, endpoint: "http://[::1]:#{server.addr[1]}",
       allow_insecure_loopback: true
-    ).events.get("r1")
+    ).events.get("r1").event
 
     assert_equal "r1", event.request_id
   ensure
@@ -234,25 +248,26 @@ class EventsTest < Minitest::Test
   end
 
   def test_an_unscored_event_does_not_read_as_zero
-    body = '{"request_id":"r1","visitor_id":"v1","occurred_at":"2026-01-02T03:04:05Z",' \
-           '"suspect_score":null,"triggers":[]}'
+    body = Fixtures.event_read_json("r1", "risk" => nil, "signals" => nil)
     FakeAPI.run(FakeAPI.json(200, body)) do |api|
-      event = client(api).events.get("r1")
+      event = client(api).events.get("r1").event
 
       refute_predicate event, :scored?
-      assert_nil event.suspect_score
-      assert_empty event.triggers
+      assert_nil event.risk
+      assert_nil event.signals
     end
   end
 
   def test_a_page_is_enumerable
-    body = '{"rows":[{"request_id":"a","occurred_at":"2026-01-02T03:04:05Z"},' \
-           '{"request_id":"b","occurred_at":"2026-01-02T03:04:06Z"}],"page":1,"page_size":50}'
+    rows = [Fixtures.event("request_id" => "a"), Fixtures.event("request_id" => "b")]
+    body = JSON.generate("rows" => rows, "page" => 1, "page_size" => 50)
     FakeAPI.run(FakeAPI.json(200, body)) do |api|
       page = client(api).events.list
 
+      assert_instance_of Fingerly::EventList, page
       assert_equal %w[a b], page.map(&:request_id)
       assert_equal 2, page.rows.size
+      assert_equal [1, 50], [page.page, page.page_size]
     end
   end
 

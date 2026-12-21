@@ -3,311 +3,6 @@
 require "time"
 
 module Fingerly
-  # One signal that contributed to an event's suspect score.
-  #
-  # A group with several signals that fired has one trigger per signal, each
-  # naming the group in {#group}:
-  #
-  #   event.triggers.select { |t| t.group == Fingerly::Signal::VPN }
-  #
-  # The +SIGNAL_*+ constants are the same strings as {Signal}'s.
-  class EventTrigger
-    SIGNAL_ATTESTATION_FAILED = Signal::ATTESTATION_FAILED
-    SIGNAL_ATTESTATION_MISSING = Signal::ATTESTATION_MISSING
-    SIGNAL_ATTESTATION_DOWNGRADE = Signal::ATTESTATION_DOWNGRADE
-    SIGNAL_DEVICE_INCONSISTENT = Signal::DEVICE_INCONSISTENT
-    SIGNAL_REPORT_INCOMPLETE = Signal::REPORT_INCOMPLETE
-    SIGNAL_PROBE_ERRORS = Signal::PROBE_ERRORS
-    SIGNAL_FETCH_METADATA_MISSING = Signal::FETCH_METADATA_MISSING
-    SIGNAL_WEB_TICKET_MISSING = Signal::WEB_TICKET_MISSING
-    SIGNAL_WEB_TICKET_INVALID = Signal::WEB_TICKET_INVALID
-    SIGNAL_TAMPERING = Signal::TAMPERING
-    SIGNAL_BROWSER_TAMPERING = Signal::BROWSER_TAMPERING
-    SIGNAL_CUSTOM_ROOT_CA = Signal::CUSTOM_ROOT_CA
-    SIGNAL_SECONDARY_USER_PROFILE = Signal::SECONDARY_USER_PROFILE
-
-    V3_SIGNALS = [
-      SIGNAL_ATTESTATION_FAILED,
-      SIGNAL_ATTESTATION_DOWNGRADE,
-      SIGNAL_DEVICE_INCONSISTENT,
-      SIGNAL_REPORT_INCOMPLETE,
-      SIGNAL_PROBE_ERRORS,
-      SIGNAL_FETCH_METADATA_MISSING,
-      SIGNAL_WEB_TICKET_MISSING,
-      SIGNAL_WEB_TICKET_INVALID,
-      SIGNAL_TAMPERING,
-      SIGNAL_CUSTOM_ROOT_CA,
-      SIGNAL_SECONDARY_USER_PROFILE
-    ].freeze
-
-    # @return [String, nil] the signal that fired, such as +vpn_public+; see
-    #   {Signal}. {#group} is the group it was scored under.
-    attr_reader :signal
-    # @return [String, nil] the group the signal was scored under, such as
-    #   +vpn+; see {Signal}. Compare this, not {#signal}, with a group. Nil
-    #   from a server that does not send it.
-    attr_reader :group
-    # @return [Integer] what this signal added to the score
-    attr_reader :weight
-    # @return [String, nil] +low+, +medium+ or +high+; see {Confidence}
-    attr_reader :confidence
-
-    # @api private
-    def initialize(payload)
-      @signal = Models.string(payload["signal"])
-      @group = Models.string(payload["group"])
-      @weight = payload["weight"].is_a?(Integer) ? payload["weight"] : 0
-      @confidence = Models.string(payload["confidence"])
-      freeze
-    end
-
-    def inspect
-      "#<Fingerly::EventTrigger #{group}/#{signal}=#{weight}>"
-    end
-  end
-
-  # What one group's check answered on an event: one value of {Checks}.
-  #
-  # Compare {#result} with the {CheckResult} constants, never with truthiness:
-  #
-  #   event.checks&.vpn&.result == Fingerly::CheckResult::FOUND
-  class Check
-    # @return [String] +found+, +not_found+ or +not_checked+; see
-    #   {CheckResult}. +not_found+ means checked and not found; it does not
-    #   mean proven absent.
-    attr_reader :result
-    # @return [String, nil] why the group was not checked, such as
-    #   +no_history+; see {CheckReason}. Set only with +not_checked+, and open
-    #   to reasons the API adds later.
-    attr_reader :reason
-    # @return [String, nil] +low+, +medium+ or +high+, the strongest of the
-    #   group's triggers; see {Confidence}. Set only with +found+.
-    attr_reader :confidence
-    # @return [Boolean] true when the result is +not_found+ and some of the
-    #   group's checks could not run on this event
-    attr_reader :partial
-
-    # One value of +checks+, or nil when it is not a check of the documented
-    # shape.
-    #
-    # @api private
-    def self.from(value)
-      return nil unless value.is_a?(Hash) && value["result"].is_a?(String)
-
-      new(value)
-    end
-
-    # @api private
-    def initialize(payload)
-      @result = payload["result"]
-      @reason = Models.string(payload["reason"])
-      @confidence = Models.string(payload["confidence"])
-      @partial = payload["partial"] == true
-      freeze
-    end
-
-    def partial? = partial
-
-    def inspect
-      "#<Fingerly::Check result=#{result.inspect} reason=#{reason.inspect} " \
-        "confidence=#{confidence.inspect} partial=#{partial}>"
-    end
-  end
-
-  # An event's checks: one {Check} per group that applies on its platform.
-  #
-  # Each group has a reader named for it, nil when the event has no entry for
-  # that group. A group the API adds after this SDK was released is kept in
-  # {#others}, and {#[]} and {#each} reach every group either way.
-  #
-  #   case event.checks&.vpn&.result
-  #   when Fingerly::CheckResult::FOUND then "VPN"
-  #   when Fingerly::CheckResult::NOT_FOUND then "no VPN found"
-  #   else "not checked"
-  #   end
-  class Checks
-    include Enumerable
-
-    # Every group this SDK has a reader for, in the server's catalogue order.
-    GROUPS = [
-      Signal::TOR, Signal::IOS_SIMULATOR, Signal::MITM_ATTACK, Signal::FRIDA_DETECTED,
-      Signal::VIRTUAL_MACHINE, Signal::REMOTE_CONTROL, Signal::DATACENTER_PROXY,
-      Signal::IP_BLOCKLIST, Signal::ROOTED_DEVICE, Signal::BOOTLOADER_UNLOCKED,
-      Signal::JAILBROKEN_DEVICE, Signal::ANDROID_EMULATOR, Signal::CLONED_APP,
-      Signal::BROWSER_TAMPERING, Signal::FINGERPRINT_SUPPRESSED, Signal::IDENTITY_OBFUSCATED,
-      Signal::DEVELOPER_TOOLS, Signal::DEVICE_FARM, Signal::BOT, Signal::IP_REPUTATION,
-      Signal::RESIDENTIAL_PROXY, Signal::PRIVACY_SETTINGS, Signal::EMBEDDED_WEB_VIEW,
-      Signal::HIGH_ACTIVITY, Signal::LOCATION_SPOOFING, Signal::VPN, Signal::INCOGNITO_MODE,
-      Signal::ACTIVE_CALL, Signal::ATTESTATION_MISSING, Signal::ATTESTATION_FAILED,
-      Signal::DEVICE_INCONSISTENT, Signal::REPORT_INCOMPLETE, Signal::CUSTOM_ROOT_CA,
-      Signal::SECONDARY_USER_PROFILE, Signal::PRIVATE_PROFILE, Signal::NETWORK_ANOMALY
-    ].freeze
-
-    # @!method tor
-    #   @return [Check, nil] the +tor+ group's check; every name in {GROUPS}
-    #     has a reader like it
-    GROUPS.each { |group| attr_reader group.to_sym }
-
-    # @return [Hash{String=>Check}] the groups this SDK has no reader for, by
-    #   key; empty when there are none
-    attr_reader :others
-
-    # The +checks+ object of an event, or nil when the event has none.
-    #
-    # @api private
-    def self.from(value)
-      value.is_a?(Hash) ? new(value) : nil
-    end
-
-    # @api private
-    def initialize(payload)
-      known = {}
-      others = {}
-      payload.each do |key, value|
-        check = Check.from(value)
-        next if check.nil? || !key.is_a?(String)
-
-        (GROUPS.include?(key) ? known : others)[key] = check
-      end
-      GROUPS.each { |group| instance_variable_set(:"@#{group}", known[group]) }
-      @others = others.freeze
-      @all = GROUPS.filter_map { |group| [group, known[group]] if known[group] }
-                   .to_h.merge(@others).freeze
-      freeze
-    end
-
-    # The check of any group, known to this SDK or not.
-    #
-    # @param group [String] a group key, such as {Signal::VPN}
-    # @return [Check, nil]
-    def [](group)
-      @all[group]
-    end
-
-    # Yields each group present and its check, known groups first in
-    # catalogue order, then {#others}.
-    def each(&block)
-      @all.each(&block)
-    end
-
-    # @return [Hash{String=>Check}] every group present, by key
-    def to_h
-      @all
-    end
-
-    def inspect
-      "#<Fingerly::Checks #{@all.map { |group, check| "#{group}=#{check.result}" }.join(" ")}>"
-    end
-  end
-
-  # When an event's visitor was first and last seen, as of that event.
-  # Visitors are per project, so a visit in another environment counts.
-  class VisitorTimes
-    # @return [Time] when this visitor ID was created in this project
-    attr_reader :first_seen_at
-    # @return [Time, nil] the last time this visitor was identified before
-    #   this event; nil for a new visitor. Exact within the last 25 hours,
-    #   otherwise to within a day.
-    attr_reader :last_seen_at
-
-    # The +visitor+ object of an event, or nil when the event has none or its
-    # +first_seen_at+ is not an RFC 3339 time.
-    #
-    # @api private
-    def self.from(value)
-      return nil unless value.is_a?(Hash)
-
-      first = Models.rfc3339(value["first_seen_at"])
-      first && new(first, Models.rfc3339(value["last_seen_at"]))
-    end
-
-    # @api private
-    def initialize(first_seen_at, last_seen_at)
-      @first_seen_at = first_seen_at
-      @last_seen_at = last_seen_at
-      freeze
-    end
-
-    def inspect
-      "#<Fingerly::VisitorTimes first_seen_at=#{first_seen_at.inspect} " \
-        "last_seen_at=#{last_seen_at.inspect}>"
-    end
-  end
-
-  # A count over three trailing windows, this event included: identifications
-  # for +events+ and +ip_events+, distinct networks or countries for
-  # +distinct_networks+ and +distinct_countries+.
-  class VelocityWindow
-    # @return [Integer] in the last five minutes
-    attr_reader :minutes_5
-    # @return [Integer] in the last hour
-    attr_reader :hours_1
-    # @return [Integer] in the last 24 hours
-    attr_reader :hours_24
-
-    # @api private
-    def self.from(value)
-      value.is_a?(Hash) ? new(value) : nil
-    end
-
-    # @api private
-    def initialize(payload)
-      @minutes_5 = VelocityWindow.count(payload["minutes_5"])
-      @hours_1 = VelocityWindow.count(payload["hours_1"])
-      @hours_24 = VelocityWindow.count(payload["hours_24"])
-      freeze
-    end
-
-    # @api private
-    def self.count(value)
-      value.is_a?(Integer) && value >= 0 ? value : 0
-    end
-
-    def inspect
-      "#<Fingerly::VelocityWindow minutes_5=#{minutes_5} hours_1=#{hours_1} " \
-        "hours_24=#{hours_24}>"
-    end
-  end
-
-  # How often an event's visitor and its address were identified around it.
-  class Velocity
-    # @return [VelocityWindow, nil] identifications of this visitor (an
-    #   install, in an app) in this project, environment and platform
-    attr_reader :events
-    # @return [VelocityWindow, nil] identifications from this event's address,
-    #   by any visitor, in this project, environment and platform
-    attr_reader :ip_events
-    # @return [VelocityWindow, nil] distinct networks (an IPv4 /24 or an IPv6
-    #   /40) this visitor came from, this request's included; at most 48,
-    #   meaning 48 or more, and can rarely be one low
-    attr_reader :distinct_networks
-    # @return [VelocityWindow, nil] distinct countries this visitor came
-    #   from, this request's included; at most 16, meaning 16 or more
-    attr_reader :distinct_countries
-
-    # The +velocity+ object of an event, or nil when the event has none.
-    #
-    # @api private
-    def self.from(value)
-      value.is_a?(Hash) ? new(value) : nil
-    end
-
-    # @api private
-    def initialize(payload)
-      @events = VelocityWindow.from(payload["events"])
-      @ip_events = VelocityWindow.from(payload["ip_events"])
-      @distinct_networks = VelocityWindow.from(payload["distinct_networks"])
-      @distinct_countries = VelocityWindow.from(payload["distinct_countries"])
-      freeze
-    end
-
-    def inspect
-      "#<Fingerly::Velocity events=#{events.inspect} ip_events=#{ip_events.inspect} " \
-        "distinct_networks=#{distinct_networks.inspect} " \
-        "distinct_countries=#{distinct_countries.inspect}>"
-    end
-  end
-
   # Whether an {AiAgent}'s claimed identity was confirmed, and by which check.
   #
   # The API always sends both values, so neither is ever nil.
@@ -333,8 +28,8 @@ module Fingerly
     end
   end
 
-  # The AI agent behind an event whose +visitor_kind+ is
-  # {VisitorKind::AI_BOT}.
+  # The AI agent behind an event whose +visitor.kind+ is
+  # {VisitorKind::AI_BOT}: {EventVisitor#ai}, and {AgentSighting#ai}.
   #
   # The {#verification} result is {AiVerificationResult::PASS} (confirmed to
   # come from the operator it names), {AiVerificationResult::FAIL} (the name
@@ -346,7 +41,7 @@ module Fingerly
   # values are plain strings, so a value the API adds later still reads.
   #
   # Code compares {#id} and {#provider}, never {#name}, {#provider_name} or the
-  # event's +agent+, which are display text. {#id} names a claim, so a decision
+  # event's +device.agent+, which are display text. {#id} names a claim, so a decision
   # to let one agent in also checks the verification result:
   #
   #   ai.id == Fingerly::AiAgentId::CHATGPT_AGENT &&
@@ -424,144 +119,6 @@ module Fingerly
     end
   end
 
-  # A stored identification event.
-  #
-  # {#suspect_score} is +nil+ when the request was not scored, which must not
-  # be read as zero: a visitor about whom nothing fired scores 0, while a
-  # submission that was never enriched has no score at all. {#scored?} states
-  # the distinction at the call site.
-  class Event
-    # Fields copied straight from the response, in the order the API documents
-    # them. Anything not listed stays reachable through {#raw}. +visitor_id+ is
-    # +""+ when the submission was unidentifiable, +reason+ explains why
-    # enrichment did not happen when unavailable, and +project_id+ is the UUID
-    # string of the Fingerly project the event belongs to (nil on older servers).
-    STRING_FIELDS = %w[
-      request_id project_id visitor_id state reason environment platform sdk_platform
-      sdk_version origin url_host url_path tag ip_network country_code
-      country_name asn asn_name anonymity_network agent agent_version os
-      device_kind visitor_kind suspect_level
-    ].freeze
-
-    STRING_FIELDS.each { |name| attr_reader name.to_sym }
-
-    # @return [Time] when the request arrived
-    attr_reader :occurred_at
-    # @return [Integer, nil] the suspect score, or nil when unscored
-    attr_reader :suspect_score
-    # @return [Array<EventTrigger>] the signals behind the score, one per
-    #   signal with its group; never nil, and empty when nothing fired
-    attr_reader :triggers
-    # @return [Checks, nil] one check per group that applies on the event's
-    #   platform; nil on an unscored event or one stored before checks existed
-    attr_reader :checks
-    # @return [VisitorTimes, nil] when the visitor was first and last seen, as
-    #   of this event; nil when unknown
-    attr_reader :visitor
-    # @return [Velocity, nil] how often the visitor and the address were
-    #   identified in the windows up to this event; nil when unknown
-    attr_reader :velocity
-    # @return [AiAgent, nil] the AI agent behind the event, present only when
-    #   +visitor_kind+ is {VisitorKind::AI_BOT}; see {AiAgent#verification}
-    #   for whether its claim was confirmed.
-    attr_reader :ai
-    # @return [Hash, nil] an allow-listed view of the archived request, when
-    #   one was kept: schema, request id, time, SDK, network, IP
-    #   classification and city-level location, risk, attestation and
-    #   velocity. It holds no raw signals, user agent or address, and its
-    #   contents are not a public contract.
-    attr_reader :document
-    # @return [Hash] the response body exactly as it arrived, so a field the
-    #   API adds after this SDK was released needs no upgrade
-    attr_reader :raw
-
-    # @param lenient_time [Boolean] keeps a missing or malformed
-    #   +occurred_at+ as nil rather than raising, for +events.verify+, which
-    #   answers +too_old+ for it
-    # @api private
-    # @raise [Error] if the event is not an object, or its +ai+ is not an AI
-    #   agent of the documented shape
-    def initialize(payload, lenient_time: false)
-      raise Error, "Fingerly API returned an event that is not an object" unless payload.is_a?(Hash)
-
-      # A value of another JSON type reads as absent, so every reader returns
-      # the type it documents.
-      STRING_FIELDS.each { |name| instance_variable_set(:"@#{name}", Models.string(payload[name])) }
-      @occurred_at = if lenient_time
-                       Models.rfc3339(payload["occurred_at"])
-                     else
-                       Models.parse_instant(payload["occurred_at"])
-                     end
-      @suspect_score = payload["suspect_score"].is_a?(Integer) ? payload["suspect_score"] : nil
-      @has_document = payload["has_document"] == true
-      triggers = payload["triggers"].is_a?(Array) ? payload["triggers"].grep(Hash) : []
-      @triggers = triggers.map { |item| EventTrigger.new(item) }.freeze
-      @checks = Checks.from(payload["checks"])
-      @visitor = VisitorTimes.from(payload["visitor"])
-      @velocity = Velocity.from(payload["velocity"])
-      @ai = AiAgent.from(payload["ai"])
-      @document = payload["document"].is_a?(Hash) ? payload["document"] : nil
-      @raw = payload
-      freeze
-    end
-
-    # Whether the full submission was archived.
-    # @return [Boolean]
-    def has_document?
-      @has_document
-    end
-
-    # Whether the API assigned this event a suspect score.
-    #
-    # Prefer it to a nil check: it states the question being asked.
-    # @return [Boolean]
-    def scored?
-      !@suspect_score.nil?
-    end
-
-    def inspect
-      "#<Fingerly::Event request_id=#{request_id.inspect} visitor_id=#{visitor_id.inspect}>"
-    end
-  end
-
-  # One page of events, newest first.
-  class EventPage
-    include Enumerable
-
-    # @return [Array<Event>] the events on this page; never nil, possibly empty
-    attr_reader :rows
-    # @return [Integer] the one-based page number returned
-    attr_reader :page
-    # @return [Integer] rows per page the server applied
-    attr_reader :page_size
-    # @return [Hash] the response body exactly as it arrived
-    attr_reader :raw
-
-    # @api private
-    # @raise [Error] if +rows+ is not a list of events
-    def initialize(payload)
-      rows = payload["rows"]
-      unless rows.nil? || rows.is_a?(Array)
-        raise Error, "Fingerly API returned an event page whose rows are not a list"
-      end
-
-      @rows = Array(rows).map { |item| Event.new(item) }.freeze
-      @page = payload["page"].is_a?(Integer) ? payload["page"] : 0
-      @page_size = payload["page_size"].is_a?(Integer) ? payload["page_size"] : 0
-      @raw = payload
-      freeze
-    end
-
-    # Yields each event, so a page is usable anywhere an Enumerable is.
-    def each(&block)
-      rows.each(&block)
-    end
-
-    def inspect
-      "#<Fingerly::EventPage page=#{page} page_size=#{page_size} rows=#{rows.size}>"
-    end
-  end
-
   # The first consumption of an event, from +fingerly.events.consume+.
   class EventConsumption
     # @return [String, nil] the consumed event's request id
@@ -592,8 +149,11 @@ module Fingerly
   # The answer of +fingerly.events.verify+.
   #
   # {#reason} is +""+ when {#ok?}, and otherwise the first check that failed,
-  # as one of the {VerifyReason} strings. The score is not checked: apply your own
-  # policy to {#event} after {#ok?}.
+  # as one of the {VerifyReason} strings. The score is not judged: apply your
+  # own policy to {#event} after {#ok?}.
+  #
+  #   result = fingerly.events.verify(request_id, tag: "checkout:8412")
+  #   allow = result.ok? && result.event.risk.level != Fingerly::SuspectLevel::HIGH
   class EventVerification
     NOT_FOUND = VerifyReason::NOT_FOUND
     TOO_OLD = VerifyReason::TOO_OLD
@@ -609,7 +169,8 @@ module Fingerly
     attr_reader :ok
     # @return [String] the failed check, or +""+ when {#ok}
     attr_reader :reason
-    # @return [Event, nil] the event read; nil only for +not_found+
+    # @return [EventObject, nil] the event read; nil only for +not_found+.
+    #   Its +risk+ is never nil when {#ok?}.
     attr_reader :event
 
     # @api private
@@ -687,8 +248,22 @@ module Fingerly
 
   # The envelope every webhook delivery shares.
   #
-  # {#data} is left as a plain Hash, so a new event type needs no SDK upgrade.
+  # {#data} is typed by {#type}: an {EventObject} for
+  # +identification.completed+ and +visitor.suspect+, a {Refusal} for
+  # +identification.refused+, and the plain Hash for any other type, so a new
+  # event type needs no SDK upgrade.
+  #
+  #   case delivery.type
+  #   when Fingerly::WebhookEventType::VISITOR_SUSPECT
+  #     review(delivery.data.visitor.id, delivery.data.risk.score)
+  #   when Fingerly::WebhookEventType::IDENTIFICATION_REFUSED
+  #     alert(delivery.data.reason)
+  #   end
   class WebhookEvent
+    # The types whose data is an {EventObject}.
+    EVENT_TYPES = [
+      WebhookEventType::IDENTIFICATION_COMPLETED, WebhookEventType::VISITOR_SUSPECT
+    ].freeze
     # @return [String, nil] identifies this delivery. Persist it to
     #   deduplicate: a webhook may arrive more than once.
     attr_reader :id
@@ -702,12 +277,15 @@ module Fingerly
     attr_reader :environment
     # @return [Time, nil] when Fingerly recorded the event
     attr_reader :created_at
-    # @return [Hash] the event-specific payload
+    # @return [EventObject, Refusal, Hash] the event-specific payload, typed by
+    #   {#type}
     attr_reader :data
     # @return [Hash] the delivery body exactly as it arrived
     attr_reader :raw
 
     # @api private
+    # @raise [Error] if the data of an identification webhook is not of its
+    #   documented shape
     def initialize(payload)
       @id = Models.string(payload["id"])
       @type = Models.string(payload["type"])
@@ -715,9 +293,19 @@ module Fingerly
       @organization_id = Models.string(payload["organization_id"])
       @environment = Models.string(payload["environment"])
       @created_at = payload["created_at"] ? Models.parse_instant(payload["created_at"]) : nil
-      @data = payload["data"].is_a?(Hash) ? payload["data"] : {}
+      @data = WebhookEvent.data(@type, payload["data"])
       @raw = payload
       freeze
+    end
+
+    # The data of a delivery, typed by its type.
+    #
+    # @api private
+    def self.data(type, value)
+      return EventObject.new(value) if EVENT_TYPES.include?(type)
+      return Refusal.new(value) if type == WebhookEventType::IDENTIFICATION_REFUSED
+
+      value.is_a?(Hash) ? value : {}
     end
 
     def inspect
@@ -891,6 +479,79 @@ module Fingerly
       return value if value.nil? || value.is_a?(String)
 
       raise Error, "Fingerly API returned an #{what} with a #{name} that is not a string"
+    end
+
+    # The value of a key the contract requires, +null+ or not.
+    #
+    # @raise [Error] if the key is missing
+    def field(payload, name, what)
+      return payload[name] if payload.key?(name)
+
+      raise Error, "Fingerly API returned #{what} without #{name}"
+    end
+
+    # @return [String, nil] a required string; nil only when +null+ is
+    #   allowed and sent
+    # @raise [Error] if it is missing or of another type
+    def string_field(payload, name, what, null: false)
+      typed_field(payload, name, what, String, "a string", null)
+    end
+
+    # @return [Integer, nil] a required integer; nil only when +null+ is
+    #   allowed and sent
+    # @raise [Error] if it is missing or of another type
+    def integer_field(payload, name, what, null: false)
+      typed_field(payload, name, what, Integer, "an integer", null)
+    end
+
+    # @return [Array] a required list
+    # @raise [Error] if it is missing or of another type
+    def list_field(payload, name, what)
+      typed_field(payload, name, what, Array, "a list", false)
+    end
+
+    # @return [Boolean] a required boolean, which is never +null+
+    # @raise [Error] if it is missing or of another type
+    def boolean_field(payload, name, what)
+      value = field(payload, name, what)
+      return value if [true, false].include?(value)
+
+      raise Error, "Fingerly API returned #{what} whose #{name} is not a boolean"
+    end
+
+    # @return [Time, nil] a required RFC 3339 time; nil only when +null+ is
+    #   allowed and sent
+    # @raise [Error] if it is missing or not an RFC 3339 time
+    def time_field(payload, name, what, null: false)
+      value = field(payload, name, what)
+      return nil if null && value.nil?
+
+      rfc3339(value) || raise(Error, "Fingerly API returned #{what} whose #{name} is not RFC 3339")
+    end
+
+    # A required object, read by the block; nil only when +null+ is allowed
+    # and sent.
+    #
+    # @raise [Error] if it is missing or not an object
+    def object_field(payload, name, what, null: false)
+      value = typed_field(payload, name, what, Hash, "an object", null)
+      value.nil? ? nil : yield(value)
+    end
+
+    # A required part of an event object, read by its own class; nil only
+    # when +null+ is allowed and sent.
+    #
+    # @raise [Error] if it is missing or not an object of the part's shape
+    def part(payload, name, what, type, null: false)
+      object_field(payload, name, what, null: null) { |hash| type.new(hash) }
+    end
+
+    # @api private
+    def typed_field(payload, name, what, type, noun, null)
+      value = field(payload, name, what)
+      return value if value.is_a?(type) || (null && value.nil?)
+
+      raise Error, "Fingerly API returned #{what} whose #{name} is not #{noun}"
     end
 
     # Reads an RFC 3339 timestamp into a Time.

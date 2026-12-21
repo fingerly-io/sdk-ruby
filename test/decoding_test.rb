@@ -61,8 +61,11 @@ class DecodingTest < Minitest::Test
   end
 
   def test_an_event_whose_ai_lacks_its_verification_fails_on_read
-    [event("ai" => AI.except("verification")), event("ai" => "GPTBot")].each do |body|
-      FakeAPI.run(FakeAPI.json(200, JSON.generate(body))) do |api|
+    [AI.except("verification"), "GPTBot"].each do |ai|
+      event = Fixtures.event
+      event["visitor"] = event["visitor"].merge("kind" => "ai_bot", "ai" => ai)
+      body = JSON.generate(Fixtures.body("event_read").merge("event" => event))
+      FakeAPI.run(FakeAPI.json(200, body)) do |api|
         assert_raises(Fingerly::Error) { client(api).events.get("r1") }
         assert_raises(Fingerly::Error) { client(api).events.verify("r1", consume: false) }
       end
@@ -88,51 +91,62 @@ class DecodingTest < Minitest::Test
     end
   end
 
-  def test_fields_of_another_type_read_as_absent
-    body = event(
-      "visitor_id" => 42, "tag" => 7, "suspect_level" => ["high"], "suspect_score" => "90",
-      "has_document" => "no", "document" => "x", "triggers" => { "vpn" => 1 }
-    )
-    FakeAPI.run(FakeAPI.json(200, JSON.generate(body))) do |api|
-      event = client(api).events.get("r1")
+  # Every key of the event object is required, and each has one type: an
+  # answer that breaks either is an error where it is read.
+  def test_a_missing_key_or_a_value_of_another_type_is_an_error
+    broken = [
+      Fixtures.event.except("tag"), Fixtures.event.except("signals"),
+      Fixtures.event("request_id" => 1), Fixtures.event("occurred_at" => "yesterday"),
+      Fixtures.event("visitor" => nil), Fixtures.event("risk" => { "score" => "12" }),
+      Fixtures.event("signals" => { "vpn" => "found" }), Fixtures.event("velocity" => []),
+      Fixtures.event("device" => { "platform" => "web" }), Fixtures.event("network" => 5),
+      nested("visitor", "identifiable", "yes"), nested("visitor", "confidence", nil),
+      nested("visitor", "id", 7), nested("sdk", "key_id", nil),
+      nested("velocity", "hours_1", nil), nested("page", "path", nil)
+    ]
 
-      assert_nil event.visitor_id
-      assert_nil event.tag
-      assert_nil event.suspect_level
-      assert_nil event.suspect_score
-      refute_predicate event, :has_document?
-      assert_nil event.document
-      assert_empty event.triggers
-      # verify reads the same fields; it answers rather than raising.
-      result = client(api).events.verify("r1", consume: false, tag: "t")
-
-      assert_equal Fingerly::VerifyReason::TAG_MISMATCH, result.reason
+    broken.each do |body|
+      assert_raises(Fingerly::Error, body.inspect[0, 80]) { Fingerly::EventObject.new(body) }
     end
   end
 
-  def test_triggers_of_another_shape_are_skipped
-    triggers = ["vpn", 5, nil, { "signal" => 1, "weight" => "9" },
-                { "signal" => "vpn", "weight" => 10 }]
-    body = event("triggers" => triggers)
-    FakeAPI.run(FakeAPI.json(200, JSON.generate(body))) do |api|
-      triggers = client(api).events.get("r1").triggers
+  def test_a_group_entry_of_another_shape_is_an_error
+    [{ "result" => "found" }, { "result" => 1, "confidence" => nil, "partial" => false,
+                                "reason" => nil, "fired" => [] },
+     { "result" => "found", "confidence" => nil, "partial" => false, "reason" => nil,
+       "fired" => [{ "signal" => "vpn", "weight" => "9", "confidence" => nil }] }].each do |entry|
+      body = Fixtures.event
+      body["signals"]["vpn"] = entry
+      assert_raises(Fingerly::Error, entry.inspect) { Fingerly::EventObject.new(body) }
+    end
+  end
 
-      assert_equal [nil, "vpn"], triggers.map(&:signal)
-      assert_equal [0, 10], triggers.map(&:weight)
+  def test_the_read_and_the_list_are_checked_too
+    read = Fixtures.body("event_read")
+    [read.except("consumed_at"), read.merge("has_document" => "no"), read.merge("event" => nil),
+     read.merge("consumed_at" => "soon"), read.merge("document" => "x")].each do |body|
+      FakeAPI.run(FakeAPI.json(200, JSON.generate(body))) do |api|
+        assert_raises(Fingerly::Error, body.keys.inspect) { client(api).events.get("r1") }
+      end
     end
   end
 
   def test_a_page_of_another_shape_is_an_error
-    ['{"rows":["row",5],"page":1}', '{"rows":{"a":1}}'].each do |body|
+    ['{"rows":["row",5],"page":1,"page_size":1}', '{"rows":{"a":1},"page":1,"page_size":1}',
+     '{"rows":[],"page":"1","page_size":null}', '{"rows":[],"page":1}'].each do |body|
       FakeAPI.run(FakeAPI.json(200, body)) do |api|
         assert_raises(Fingerly::Error) { client(api).events.list }
       end
     end
-    FakeAPI.run(FakeAPI.json(200, '{"rows":[],"page":"1","page_size":null}')) do |api|
-      page = client(api).events.list
+  end
 
-      assert_equal [0, 0], [page.page, page.page_size]
+  def test_the_error_names_the_part_and_the_key
+    error = assert_raises(Fingerly::Error) do
+      Fingerly::EventObject.new(nested("visitor", "confidence", "high"))
     end
+
+    assert_equal "Fingerly API returned an event visitor whose confidence is not an integer",
+                 error.message
   end
 
   def test_a_webhook_envelope_of_another_shape_reads_as_absent
@@ -145,11 +159,25 @@ class DecodingTest < Minitest::Test
     assert_equal({}, event.data)
   end
 
+  def test_identification_data_of_another_shape_is_an_error
+    [Fingerly::WebhookEventType::IDENTIFICATION_COMPLETED,
+     Fingerly::WebhookEventType::VISITOR_SUSPECT,
+     Fingerly::WebhookEventType::IDENTIFICATION_REFUSED].each do |type|
+      [{ "request_id" => "r1" }, "payload", nil].each do |data|
+        assert_raises(Fingerly::Error, type) do
+          Fingerly::WebhookEvent.new("id" => "e1", "type" => type, "data" => data)
+        end
+      end
+    end
+  end
+
   private
 
-  def event(fields)
-    { "request_id" => "r1", "visitor_id" => "v1", "visitor_kind" => "ai_bot",
-      "occurred_at" => Time.now.utc.iso8601, "suspect_score" => 10 }.merge(fields)
+  # A complete event object with one key of one part changed.
+  def nested(part, key, value)
+    event = Fixtures.event
+    event[part] = event.fetch(part).merge(key => value)
+    event
   end
 
   def client(api)

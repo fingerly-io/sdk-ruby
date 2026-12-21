@@ -19,15 +19,15 @@ class EnumsTest < Minitest::Test
       web_ticket_missing
       web_ticket_invalid antidetect_browser virtual_machine fingerprint_suppressed
       identity_obfuscated privacy_settings embedded_web_view remote_control
-      emulator root_apps bootloader_unlocked app_cloner jailbreak simulator frida mitm_attack
-      active_call
+      emulator root_apps bootloader_unlocked app_cloner jailbreak simulator instrumentation
+      mitm_attack active_call
       attestation_missing attestation_downgrade repeated_reinstall device_activity_high
       device_activity_very_high play_device_integrity_failed play_app_unrecognized
       attestation_failed report_incomplete probe_errors custom_root_ca secondary_user_profile
       private_profile
       datacenter_proxy vpn ip_blocklist ip_reputation network_anomaly location_spoofing
       ios_simulator android_emulator jailbroken_device rooted_device cloned_app
-      frida_detected browser_tampering bot incognito_mode
+      instrumentation_detected browser_tampering bot incognito_mode
     ],
     Fingerly::SuspectLevel => %w[low medium high],
     Fingerly::Confidence => %w[low medium high],
@@ -48,9 +48,13 @@ class EnumsTest < Minitest::Test
     ],
     Fingerly::WebhookEnvironment => %w[live test],
     Fingerly::EventState => %w[pending enriched unavailable],
+    Fingerly::StateReason => %w[
+      no-ip-database client-address-unusable ip-database-not-loaded
+      ip-database-record-unreadable no-enricher-configured unknown
+    ],
     Fingerly::Environment => %w[production staging development],
     Fingerly::Platform => %w[web android ios],
-    Fingerly::AnonymityNetwork => %w[tor relay vpn proxy hosting],
+    Fingerly::Anonymity => %w[tor relay vpn proxy hosting none],
     Fingerly::DeviceKind => %w[desktop mobile tablet server],
     Fingerly::VisitorKind => %w[human ai_bot automation search_crawler unknown],
     Fingerly::AiPurpose => %w[training search user_fetch agent],
@@ -150,35 +154,53 @@ class EnumsTest < Minitest::Test
   end
 
   def test_constants_compare_equal_to_decoded_fields
-    trigger = { "signal" => "fingerprint_suppressed", "weight" => 6, "confidence" => "high" }
-    event = Fingerly::Event.new(
-      { "request_id" => "r", "occurred_at" => "2026-01-02T03:04:05Z", "state" => "enriched",
-        "suspect_score" => 80, "suspect_level" => "high", "platform" => "web",
-        "triggers" => [trigger] }
-    )
+    event = Fingerly::EventObject.new(Fixtures.body("event_android"))
+    vpn = event.signals.vpn
 
-    assert_equal Fingerly::SuspectLevel::HIGH, event.suspect_level
+    assert_equal Fingerly::SuspectLevel::HIGH, event.risk.level
     assert_equal Fingerly::EventState::ENRICHED, event.state
-    assert_equal Fingerly::Platform::WEB, event.platform
-    assert_equal Fingerly::Signal::FINGERPRINT_SUPPRESSED, event.triggers.first.signal
-    assert_equal Fingerly::Confidence::HIGH, event.triggers.first.confidence
+    assert_equal Fingerly::Platform::ANDROID, event.device.platform
+    assert_equal Fingerly::SdkPlatform::REACT_NATIVE_ANDROID, event.sdk.platform
+    assert_equal Fingerly::Anonymity::TOR, event.network.anonymity
+    assert_equal Fingerly::Signal::VPN_PUBLIC, vpn.fired.first.signal
+    assert_equal Fingerly::Confidence::MEDIUM, vpn.confidence
+    assert_equal Fingerly::CheckResult::FOUND, vpn.result
+  end
+
+  # The contract's closed sets on the event object are covered by the
+  # constants, so a value the server adds turns this red.
+  def test_event_object_enums_match_the_contract
+    schemas = JSON.parse(File.read(File.join(Fixtures::DIR, "openapi.json")))
+                  .dig("components", "schemas")
+    enum = ->(schema, key) { schemas.dig(schema, "properties", key, "enum").compact }
+
+    assert_equal Fingerly::StateReason::ALL, enum.call("EventObject", "state_reason")
+    assert_equal Fingerly::Anonymity::ALL, enum.call("EventNetwork", "anonymity")
+    assert_equal Fingerly::Environment::ALL, enum.call("EventObject", "environment")
+    assert_equal Fingerly::EventState::ALL - [Fingerly::EventState::PENDING],
+                 enum.call("EventObject", "state")
+    assert_equal Fingerly::Platform::ALL, enum.call("EventDevice", "platform")
+    assert_equal Fingerly::DeviceKind::ALL, enum.call("EventDevice", "kind")
+    assert_equal Fingerly::OperatingSystem::ALL, enum.call("EventDevice", "os")
+    assert_equal Fingerly::SuspectLevel::ALL, enum.call("EventRisk", "level")
+    assert_empty enum.call("EventFiredSignal", "signal") - Fingerly::Signal::ALL
   end
 
   def test_an_unknown_value_arrives_unchanged
-    trigger = Fingerly::EventTrigger.new("signal" => "a_signal_added_later", "weight" => 1)
+    body = Fixtures.event
+    body["signals"]["bot"]["fired"] = [{ "signal" => "a_signal_added_later", "weight" => 1,
+                                         "confidence" => nil }]
+    signal = Fingerly::EventObject.new(body).signals.bot.fired.first.signal
 
-    assert_equal "a_signal_added_later", trigger.signal
-    refute_includes Fingerly::Signal::ALL, trigger.signal
+    assert_equal "a_signal_added_later", signal
+    refute_includes Fingerly::Signal::ALL, signal
   end
 
   def test_the_model_constants_are_the_same_strings
     assert_equal "", Fingerly::VerifyReason::OK
     assert_equal Fingerly::VerifyReason::ALL - [""], Fingerly::EventVerification::REASONS
     assert_same Fingerly::VerifyReason::TOO_OLD, Fingerly::EventVerification::TOO_OLD
-    Fingerly::EventTrigger.constants.grep(/\ASIGNAL_/).each do |name|
-      assert_same Fingerly::Signal.const_get(name.to_s.delete_prefix("SIGNAL_")),
-                  Fingerly::EventTrigger.const_get(name)
-    end
-    assert_empty Fingerly::EventTrigger::V3_SIGNALS - Fingerly::Signal::ALL
+    assert_equal [Fingerly::WebhookEventType::IDENTIFICATION_COMPLETED,
+                  Fingerly::WebhookEventType::VISITOR_SUSPECT], Fingerly::WebhookEvent::EVENT_TYPES
   end
 end

@@ -79,8 +79,11 @@ module Fingerly
     # trusting whoever sent it.
     #
     # @param payload [String] the raw delivery body
-    # @return [WebhookEvent]
-    # @raise [Error] if the body is not a Fingerly webhook envelope
+    # @return [WebhookEvent] whose +data+ is an {EventObject} for
+    #   +identification.completed+ and +visitor.suspect+, a {Refusal} for
+    #   +identification.refused+, and the plain Hash for any other type
+    # @raise [Error] if the body is not a Fingerly webhook envelope, or the
+    #   data of an identification delivery is not of its documented shape
     def parse(payload)
       parsed = JSON.parse(payload.to_s)
       raise Error, "Not a Fingerly webhook envelope" unless parsed.is_a?(Hash)

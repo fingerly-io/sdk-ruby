@@ -176,8 +176,7 @@ class VerifyTest < Minitest::Test
   end
 
   def test_tag_mismatch
-    [event.merge("tag" => "login"), event.merge("tag" => nil),
-     event.except("tag")].each do |payload|
+    [event.merge("tag" => "login"), event.merge("tag" => nil)].each do |payload|
       FakeAPI.run(routes(payload)) do |api|
         result = client(api).events.verify(REQUEST_ID, tag: "checkout")
 
@@ -191,32 +190,44 @@ class VerifyTest < Minitest::Test
     FakeAPI.run(routes(event)) do |api|
       assert_predicate client(api).events.verify(REQUEST_ID, tag: "checkout"), :ok?
     end
-    FakeAPI.run(routes(event.except("tag"))) do |api|
+    FakeAPI.run(routes(event.merge("tag" => nil))) do |api|
       assert_predicate client(api).events.verify(REQUEST_ID), :ok?
     end
   end
 
   def test_unidentifiable
-    [event.merge("visitor_id" => ""), event.except("visitor_id")].each do |payload|
-      FakeAPI.run(routes(payload)) do |api|
-        assert_equal "unidentifiable", client(api).events.verify(REQUEST_ID).reason
-        assert_equal 0, consumes(api)
-      end
+    FakeAPI.run(routes(unidentifiable(event))) do |api|
+      result = client(api).events.verify(REQUEST_ID)
+
+      assert_equal Fingerly::VerifyReason::UNIDENTIFIABLE, result.reason
+      refute_predicate result.event.visitor, :identifiable?
+      assert_equal 0, consumes(api)
     end
   end
 
   def test_unscored
-    [event.merge("suspect_score" => nil), event.except("suspect_score")].each do |payload|
-      FakeAPI.run(routes(payload)) do |api|
-        assert_equal "unscored", client(api).events.verify(REQUEST_ID).reason
-        assert_equal 0, consumes(api)
-      end
+    FakeAPI.run(routes(unscored(event))) do |api|
+      result = client(api).events.verify(REQUEST_ID)
+
+      assert_equal Fingerly::VerifyReason::UNSCORED, result.reason
+      assert_nil result.event.risk
+      assert_equal 0, consumes(api)
+    end
+  end
+
+  def test_an_event_that_passes_reads_its_visitor_and_score
+    FakeAPI.run(routes(event)) do |api|
+      result = client(api).events.verify(REQUEST_ID)
+
+      assert_predicate result, :ok?
+      assert_predicate result.event.visitor, :identifiable?
+      assert_equal "X9pL2mRc7KvT4bQw8NdF", result.event.visitor.id
+      assert_equal 12, result.event.risk.score
     end
   end
 
   def test_the_score_itself_is_not_judged
-    payload = event.merge("suspect_score" => 100, "suspect_level" => "high",
-                          "triggers" => [{ "signal" => "tampering", "weight" => 100 }])
+    payload = event.merge("risk" => { "score" => 100, "level" => "high", "threshold" => 40 })
 
     FakeAPI.run(routes(payload)) do |api|
       assert_predicate client(api).events.verify(REQUEST_ID), :ok?
@@ -263,10 +274,9 @@ class VerifyTest < Minitest::Test
   end
 
   def test_the_first_failing_check_wins
-    stale_untagged_unidentifiable = event(age: 4000).merge("tag" => "", "visitor_id" => "",
-                                                           "suspect_score" => nil)
-    untagged_unidentifiable = event.merge("tag" => "", "visitor_id" => "", "suspect_score" => nil)
-    unidentifiable_unscored = event.merge("visitor_id" => "", "suspect_score" => nil)
+    stale_untagged_unidentifiable = unscored(unidentifiable(event(age: 4000).merge("tag" => "")))
+    untagged_unidentifiable = unscored(unidentifiable(event.merge("tag" => "")))
+    unidentifiable_unscored = unscored(unidentifiable(event))
     [
       [stale_untagged_unidentifiable, "too_old"],
       [untagged_unidentifiable, "tag_mismatch"],
@@ -319,19 +329,23 @@ class VerifyTest < Minitest::Test
   private
 
   def event(age: 10)
-    {
-      "request_id" => REQUEST_ID,
-      "visitor_id" => "v_123",
-      "tag" => "checkout",
-      "occurred_at" => (Time.now.utc - age).iso8601(3),
-      "suspect_score" => 12,
-      "suspect_level" => "low",
-      "triggers" => []
-    }
+    Fixtures.event("request_id" => REQUEST_ID, "tag" => "checkout",
+                   "occurred_at" => (Time.now.utc - age).iso8601(3))
   end
 
-  # Answers the event read with +payload+ (404 event_not_found when nil) and
-  # the consume with +consume+ as [status, body].
+  def unidentifiable(payload)
+    visitor = payload.fetch("visitor").merge("id" => nil, "identifiable" => false,
+                                             "confidence" => 0, "first_seen_at" => nil,
+                                             "last_seen_at" => nil)
+    payload.merge("visitor" => visitor)
+  end
+
+  def unscored(payload)
+    payload.merge("risk" => nil, "signals" => nil)
+  end
+
+  # Answers the event read with the event object +payload+ (404
+  # event_not_found when nil) and the consume with +consume+ as [status, body].
   def routes(payload, consume: [200, CONSUMED])
     lambda do |req, res|
       res["content-type"] = "application/json"
@@ -339,7 +353,7 @@ class VerifyTest < Minitest::Test
         res.status, res.body = consume
       elsif payload
         res.status = 200
-        res.body = JSON.generate(payload)
+        res.body = JSON.generate(Fixtures.body("event_read").merge("event" => payload))
       else
         res.status = 404
         res.body = error("event_not_found")

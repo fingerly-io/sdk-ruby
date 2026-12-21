@@ -4,7 +4,7 @@ require "test_helper"
 
 class ClientTest < Minitest::Test
   SECRET_KEY = "fly_sk_production_abc123"
-  EVENT_JSON = '{"request_id":"r1","visitor_id":"v1","occurred_at":"2026-01-02T03:04:05Z"}'
+  EVENT_JSON = Fixtures.event_read_json
 
   NOT_SECRET_KEYS = [
     "",
@@ -316,7 +316,7 @@ class ClientTest < Minitest::Test
     FakeAPI.run(handler) do |api|
       fingerly = client(api)
 
-      3.times { assert_equal "r1", fingerly.events.get("r1").request_id }
+      3.times { assert_equal "r1", fingerly.events.get("r1").event.request_id }
 
       assert_equal 3, api.requests.size
       fingerly.close

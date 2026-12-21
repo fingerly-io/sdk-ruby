@@ -127,6 +127,29 @@ module Fixtures
   def webhooks
     document.fetch("webhooks")
   end
+
+  # One recorded response by name.
+  def response(name)
+    document.fetch("responses").find { |item| item["name"] == name } ||
+      raise(KeyError, "no fixture named #{name}")
+  end
+
+  # A deep copy of a recorded body, safe to change.
+  def body(name)
+    JSON.parse(JSON.generate(response(name).fetch("body")))
+  end
+
+  # A complete event object, with the changes given merged over its top level.
+  def event(changes = {})
+    body("event_web").merge(changes)
+  end
+
+  # A complete event read whose event carries this request id, as JSON.
+  def event_read_json(request_id = "r1", event_changes = {})
+    read = body("event_read")
+    read["event"] = read.fetch("event").merge("request_id" => request_id).merge(event_changes)
+    JSON.generate(read)
+  end
 end
 
 # A raw socket server that answers with a status line and then one header

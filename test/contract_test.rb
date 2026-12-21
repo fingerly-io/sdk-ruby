@@ -2,6 +2,10 @@
 
 require "test_helper"
 require "digest"
+require "rack"
+require "rack/lint"
+require "rack/mock_request"
+require "logger"
 
 # Every recorded response and delivery, read through the public API.
 #
@@ -9,6 +13,21 @@ require "digest"
 # signing rule, rather than if this SDK changed its mind about one.
 class ContractTest < Minitest::Test
   SECRET_KEY = "fly_sk_production_contract"
+  PROXY_KEY = "fly_px_production_contract"
+  PUBLIC_KEY = "fly_pk_production_contract"
+
+  # Each schema the fixtures use, and the test below that reads it.
+  READ_BY = {
+    "EventReadOut" => :test_reads_every_event_read_fixture,
+    "EventListOut" => :test_reads_every_event_list_fixture,
+    "EventObject" => :test_reads_every_event_object_fixture,
+    "WebhookEnvelope" => :test_parses_every_webhook_fixture,
+    "IdentifyBackendOut" => :test_reads_the_event_of_every_backend_identify_fixture,
+    "IdentifyOut" => :test_the_proxy_relays_every_client_identify_fixture,
+    "IdentifyLegacyFlat" => :test_the_proxy_relays_every_client_identify_fixture,
+    "AgentSightingsOut" => :test_reads_the_agent_sightings_fixture,
+    "ErrorResponse" => :test_maps_every_error_fixture
+  }.freeze
 
   def test_snapshot_matches_its_manifest
     manifest = JSON.parse(File.read(File.join(Fixtures::DIR, "manifest.json")))
@@ -22,72 +41,157 @@ class ContractTest < Minitest::Test
     end
   end
 
-  def test_reads_every_event_fixture
-    fixtures = Fixtures.responses("SDKEventOut")
+  def test_the_snapshot_is_fixture_schema_two
+    assert_equal 2, Fixtures.document.fetch("schema")
+  end
+
+  # A fixture of a schema no test reads fails here, so a new one cannot be
+  # skipped by accident.
+  def test_every_fixture_has_a_test_that_reads_it
+    schemas = Fixtures.document.fetch("responses").map { |item| item.fetch("schema") }.uniq
+
+    assert_empty schemas - READ_BY.keys, "fixtures no test reads"
+    READ_BY.each_value { |name| assert_respond_to self, name }
+  end
+
+  def test_reads_every_event_read_fixture
+    fixtures = Fixtures.responses("EventReadOut")
+
+    refute_empty fixtures
+    fixtures.each do |fixture|
+      want = fixture.fetch("body")
+      FakeAPI.run(FakeAPI.json(fixture.fetch("status"), JSON.generate(want))) do |api|
+        read = client(api).events.get("id")
+        label = fixture["name"]
+
+        assert_instance_of Fingerly::EventRead, read, label
+        assert_equal want, read.raw, label
+        assert_equal want["has_document"], read.has_document?, label
+        assert_time want["consumed_at"], read.consumed_at, label
+        assert_value want["document"], read.document, label
+        assert_event want.fetch("event"), read.event, label
+      end
+    end
+  end
+
+  def test_reads_every_event_list_fixture
+    fixtures = Fixtures.responses("EventListOut")
+
+    refute_empty fixtures
+    fixtures.each do |fixture|
+      want = fixture.fetch("body")
+      FakeAPI.run(FakeAPI.json(fixture.fetch("status"), JSON.generate(want))) do |api|
+        list = client(api).events.list
+        label = fixture["name"]
+
+        assert_instance_of Fingerly::EventList, list, label
+        assert_equal want["page"], list.page, label
+        assert_equal want["page_size"], list.page_size, label
+        assert_equal want.fetch("rows").size, list.rows.size, label
+        want.fetch("rows").zip(list.rows).each { |row, event| assert_event row, event, label }
+      end
+    end
+  end
+
+  def test_reads_every_event_object_fixture
+    fixtures = Fixtures.responses("EventObject")
+
+    refute_empty fixtures
+    fixtures.each do |fixture|
+      assert_event fixture.fetch("body"), Fingerly::EventObject.new(fixture.fetch("body")),
+                   fixture["name"]
+    end
+  end
+
+  def test_parses_every_webhook_fixture
+    fixtures = Fixtures.responses("WebhookEnvelope")
+
+    refute_empty fixtures
+    fixtures.each do |fixture|
+      want = fixture.fetch("body")
+      delivery = Fingerly::Webhooks.parse(JSON.generate(want))
+      label = fixture["name"]
+
+      assert_fields want, delivery, %w[id type version organization_id environment], label
+      assert_equal Time.iso8601(want["created_at"]), delivery.created_at, label
+      if delivery.type == Fingerly::WebhookEventType::IDENTIFICATION_REFUSED
+        assert_refusal want.fetch("data"), delivery.data, label
+      else
+        assert_includes Fingerly::WebhookEvent::EVENT_TYPES, delivery.type, label
+        assert_event want.fetch("data"), delivery.data, label
+      end
+    end
+  end
+
+  # A backend identify answer is not something this SDK calls, but the event
+  # inside it is the same event object.
+  def test_reads_the_event_of_every_backend_identify_fixture
+    fixtures = Fixtures.responses("IdentifyBackendOut")
+
+    refute_empty fixtures
+    fixtures.each do |fixture|
+      event = fixture.dig("body", "event")
+      if event.nil?
+        assert fixture.dig("body", "duplicate"), "#{fixture["name"]}: only a replay has no event"
+      else
+        assert_event event, Fingerly::EventObject.new(event), fixture["name"]
+      end
+    end
+  end
+
+  # The client contract is the browser's to read: the proxy relays it byte
+  # for byte, whatever its shape.
+  def test_the_proxy_relays_every_client_identify_fixture
+    fixtures = Fixtures.responses("IdentifyOut") + Fixtures.responses("IdentifyLegacyFlat")
 
     refute_empty fixtures
     fixtures.each do |fixture|
       body = JSON.generate(fixture.fetch("body"))
       FakeAPI.run(FakeAPI.json(fixture.fetch("status"), body)) do |api|
-        event = client(api).events.get("id")
-        want = fixture.fetch("body")
+        response = proxy_post(api)
 
-        assert_equal want["request_id"], event.request_id, fixture["name"]
-        assert_equal want["visitor_id"], event.visitor_id, fixture["name"]
-        assert_equal want["project_id"], event.project_id, fixture["name"]
-        assert_kind_of Time, event.occurred_at
-
-        # A fixture without a score must not decode as zero.
-        if want["suspect_score"].nil?
-          refute_predicate event, :scored?, "#{fixture["name"]} decoded as scored"
-          assert_nil event.suspect_score
-        else
-          assert_predicate event, :scored?
-          assert_equal want["suspect_score"], event.suspect_score, fixture["name"]
-        end
+        assert_equal fixture.fetch("status"), response.status, fixture["name"]
+        assert_equal body, response.body, fixture["name"]
       end
     end
   end
 
-  # ai is absent on every row that is not an AI agent.
-  def test_every_event_fixture_reads_its_visitor_kind_and_ai
-    Fixtures.responses("SDKEventOut").each do |fixture|
-      want = fixture.fetch("body")
-      event = Fingerly::Event.new(want)
+  def test_reads_unknown_keys_groups_and_values
+    want = Fixtures.response("forward_compat").fetch("body")
+    event = Fingerly::EventObject.new(want)
 
-      if want["visitor_kind"].nil?
-        assert_nil event.visitor_kind, fixture["name"]
-      else
-        assert_equal want["visitor_kind"], event.visitor_kind, fixture["name"]
-      end
+    assert_equal({ "added" => "later" }, event.raw["future_key"])
+    assert_equal "future_kind", event.visitor.kind
+    assert_equal Fingerly::Anonymity::NONE, event.network.anonymity
 
-      assert_equal want["ai"].is_a?(Hash), !event.ai.nil?, fixture["name"]
-    end
+    future = event.signals.others.fetch("future_group")
+
+    assert_instance_of Fingerly::EventSignalGroup, future
+    assert_same future, event.signals["future_group"]
+    assert_equal Fingerly::CheckResult::FOUND, future.result
+    assert_equal ["future_signal"], future.fired.map(&:signal)
+    assert_includes event.signals.to_h.keys, "future_group"
+    refute_includes Fingerly::EventSignals::GROUPS, "future_group"
   end
 
-  def test_reads_the_ai_agent_fixture
-    fixture = named_response("ai_agent")
-    body = JSON.generate(fixture.fetch("body"))
-    FakeAPI.run(FakeAPI.json(fixture.fetch("status"), body)) do |api|
-      event = client(api).events.get("id")
-      ai = event.ai
+  def test_the_groups_are_the_servers_in_its_order
+    assert_equal Fingerly::EventSignals::GROUPS, Fixtures.document.fetch("groups")
+  end
 
-      assert_equal Fingerly::VisitorKind::AI_BOT, event.visitor_kind
-      assert_instance_of Fingerly::AiAgent, ai
-      assert_equal Fingerly::AiAgentId::CHATGPT_USER, ai.id
-      assert_equal "ChatGPT-User", ai.name
-      assert_equal Fingerly::AiProvider::OPENAI, ai.provider
-      assert_equal "OpenAI", ai.provider_name
-      assert_equal Fingerly::AiPurpose::USER_FETCH, ai.purpose
-      assert_equal Fingerly::AiRuntime::PROVIDER_CLOUD, ai.runtime
-      assert_predicate ai, :declared?
-      assert_equal Fingerly::AiVerificationMethod::NONE, ai.verification.method
-      assert_equal Fingerly::AiVerificationResult::NOT_ATTEMPTED, ai.verification.result
-    end
+  def test_reads_the_refused_webhook_fixture
+    delivery = Fingerly::Webhooks.parse(JSON.generate(Fixtures.body("webhook_refused")))
+    refusal = delivery.data
+
+    assert_instance_of Fingerly::Refusal, refusal
+    assert_equal Fingerly::RefusalReason::RATE_LIMITED, refusal.reason
+    assert_equal Fingerly::RateLimitScope::KEY, refusal.scope
+    assert_equal 429, refusal.status
+    assert_equal 1, refusal.retry_after_seconds
+    assert_equal 2, refusal.suppressed
   end
 
   def test_reads_the_agent_sightings_fixture
-    want = named_response("agent_sightings").fetch("body")
+    want = Fixtures.response("agent_sightings").fetch("body")
     report = agent_sightings_report
 
     assert_equal want["rules_version"], report.rules_version
@@ -126,52 +230,6 @@ class ContractTest < Minitest::Test
       )
 
       assert_equal vector.fetch("key"), key, vector["name"]
-    end
-  end
-
-  def test_reads_an_event_without_ai
-    fixture = named_response("event")
-
-    refute fixture.fetch("body").key?("ai")
-    FakeAPI.run(FakeAPI.json(200, JSON.generate(fixture.fetch("body")))) do |api|
-      assert_nil client(api).events.get("id").ai
-    end
-  end
-
-  def test_reads_ai_values_this_sdk_does_not_know
-    body = JSON.parse(JSON.generate(named_response("ai_agent").fetch("body")))
-    body["visitor_kind"] = "future_kind"
-    body["ai"].merge!("id" => "future-agent", "provider" => "future-provider",
-                      "purpose" => "future_purpose", "runtime" => "future_runtime")
-    body["ai"]["verification"] = { "method" => "future_method", "result" => "future_result" }
-    FakeAPI.run(FakeAPI.json(200, JSON.generate(body))) do |api|
-      event = client(api).events.get("id")
-
-      assert_equal "future_kind", event.visitor_kind
-      assert_equal "future-agent", event.ai.id
-      assert_equal "future-provider", event.ai.provider
-      assert_equal "future_purpose", event.ai.purpose
-      assert_equal "future_runtime", event.ai.runtime
-      assert_equal "future_method", event.ai.verification.method
-      assert_equal "future_result", event.ai.verification.result
-    end
-  end
-
-  def test_reads_every_page_fixture
-    fixtures = Fixtures.responses("SDKEventsOut")
-
-    refute_empty fixtures
-    fixtures.each do |fixture|
-      body = JSON.generate(fixture.fetch("body"))
-      FakeAPI.run(FakeAPI.json(fixture.fetch("status"), body)) do |api|
-        page = client(api).events.list
-        want = fixture.fetch("body")
-
-        assert_equal want["page"], page.page, fixture["name"]
-        assert_equal want["page_size"], page.page_size, fixture["name"]
-        assert_equal want.fetch("rows").map { |row| row["request_id"] }, page.map(&:request_id)
-        assert_equal want.fetch("rows").map { |row| row["project_id"] }, page.map(&:project_id)
-      end
     end
   end
 
@@ -226,72 +284,126 @@ class ContractTest < Minitest::Test
     )
   end
 
-  def test_parses_the_recorded_webhook_envelope
-    delivery = Fingerly::Webhooks.parse(Fixtures.webhooks.first.fetch("payload"))
-
-    refute_nil delivery.id
-    refute_nil delivery.type
-    # Data stays raw, so a new event type needs no SDK upgrade.
-    assert_kind_of Hash, delivery.data
-    refute_nil delivery.data["request_id"]
-  end
-
-  def test_openapi_retires_supplement_and_deferred_token
+  def test_openapi_describes_the_grouped_event
     openapi = JSON.parse(File.read(File.join(Fixtures::DIR, "openapi.json")))
     paths = openapi.fetch("paths")
     schemas = openapi.dig("components", "schemas")
 
     assert paths.key?("/api/v1/ingest")
     refute(paths.keys.any? { |route| route.include?("supplement") })
-    refute schemas.key?("SupplementOut")
     refute schemas.dig("IdentifyOut", "properties").key?("deferred_token")
-    assert schemas.dig("SDKEventOut", "properties").key?("reason")
-  end
-
-  def test_v3_signals_include_the_0_3_0_anti_spoofing_signals
-    assert_equal "attestation_downgrade", Fingerly::EventTrigger::SIGNAL_ATTESTATION_DOWNGRADE
-    assert_equal "probe_errors", Fingerly::EventTrigger::SIGNAL_PROBE_ERRORS
-    assert_equal "fetch_metadata_missing", Fingerly::EventTrigger::SIGNAL_FETCH_METADATA_MISSING
-    assert_includes Fingerly::EventTrigger::V3_SIGNALS, Fingerly::EventTrigger::SIGNAL_ATTESTATION_DOWNGRADE
-    assert_includes Fingerly::EventTrigger::V3_SIGNALS, Fingerly::EventTrigger::SIGNAL_PROBE_ERRORS
-    assert_includes Fingerly::EventTrigger::V3_SIGNALS, Fingerly::EventTrigger::SIGNAL_FETCH_METADATA_MISSING
-    assert_equal "web_ticket_missing", Fingerly::EventTrigger::SIGNAL_WEB_TICKET_MISSING
-    assert_equal "web_ticket_invalid", Fingerly::EventTrigger::SIGNAL_WEB_TICKET_INVALID
-    assert_includes Fingerly::EventTrigger::V3_SIGNALS, Fingerly::EventTrigger::SIGNAL_WEB_TICKET_MISSING
-    assert_includes Fingerly::EventTrigger::V3_SIGNALS, Fingerly::EventTrigger::SIGNAL_WEB_TICKET_INVALID
-  end
-
-  def test_decodes_unidentifiable_event_and_all_v3_trigger_signals
-    payload = JSON.generate(
-      "request_id" => "0199a963-e400-7000-8000-000000000099",
-      "visitor_id" => "",
-      "occurred_at" => "2026-09-17T12:00:00Z",
-      "state" => "unavailable",
-      "reason" => "enrichment_unavailable",
-      "suspect_score" => 72,
-      "suspect_level" => "high",
-      "triggers" => Fingerly::EventTrigger::V3_SIGNALS.map do |sig|
-        { "signal" => sig, "weight" => 15, "confidence" => "high" }
-      end,
-      "has_document" => false
-    )
-
-    FakeAPI.run(FakeAPI.json(200, payload)) do |api|
-      event = client(api).events.get("0199a963-e400-7000-8000-000000000099")
-
-      assert_equal "", event.visitor_id
-      assert_equal "unavailable", event.state
-      assert_equal "enrichment_unavailable", event.reason
-      assert_equal Fingerly::EventTrigger::V3_SIGNALS, event.triggers.map(&:signal)
-    end
+    assert_equal %w[consumed_at document event has_document],
+                 schemas.dig("EventReadOut", "required").sort
+    assert_equal Fingerly::StateReason::ALL,
+                 schemas.dig("EventObject", "properties", "state_reason", "enum").compact
+    assert_equal Fingerly::Anonymity::ALL,
+                 schemas.dig("EventNetwork", "properties", "anonymity", "enum").compact
   end
 
   private
 
-  def named_response(name)
-    Fixtures.document.fetch("responses").find { |item| item["name"] == name } ||
+  def assert_event(want, event, label)
+    assert_instance_of Fingerly::EventObject, event, label
+    assert_equal want, event.raw, label
+    assert_fields want, event, %w[request_id project_id environment origin tag state state_reason],
+                  label
+    assert_equal Time.iso8601(want.fetch("occurred_at")), event.occurred_at, label
+    assert_equal !want.fetch("risk").nil?, event.scored?, label
+    assert_part want.fetch("page"), event.page, %w[host path], label
+    assert_visitor want.fetch("visitor"), event.visitor, label
+    assert_part want.fetch("risk"), event.risk, %w[score level threshold], label
+    assert_signals want.fetch("signals"), event.signals, label
+    assert_device want.fetch("device"), event.device, label
+    assert_part want.fetch("sdk"), event.sdk, %w[platform version key_id], label
+    assert_network want.fetch("network"), event.network, label
+    assert_velocity want.fetch("velocity"), event.velocity, label
+  end
 
-      flunk("no fixture named #{name}")
+  def assert_visitor(want, visitor, label)
+    assert_fields want, visitor, %w[id kind identifiable is_new confidence], label
+    assert_equal want["identifiable"], visitor.identifiable?, label
+    assert_equal want["is_new"], visitor.new?, label
+    assert_time want["first_seen_at"], visitor.first_seen_at, label
+    assert_time want["last_seen_at"], visitor.last_seen_at, label
+    ai = want.fetch("ai")
+    return assert_nil(visitor.ai, label) if ai.nil?
+
+    assert_fields ai, visitor.ai, %w[id name provider provider_name purpose runtime declared], label
+    assert_fields ai.fetch("verification"), visitor.ai.verification, %w[method result], label
+  end
+
+  def assert_signals(want, signals, label)
+    return assert_nil(signals, label) if want.nil?
+
+    assert_empty want.keys - signals.to_h.keys, label
+    assert_equal want.keys - Fingerly::EventSignals::GROUPS, signals.others.keys, label
+    want.each do |group, entry|
+      got = signals[group]
+      if Fingerly::EventSignals::GROUPS.include?(group)
+        assert_same got, signals.public_send(group), label
+      end
+      next assert_nil(got, "#{label} #{group}") if entry.nil?
+
+      assert_fields entry, got, %w[result confidence partial reason], "#{label} #{group}"
+      assert_equal entry["result"] == Fingerly::CheckResult::FOUND, got.found?, label
+      assert_equal entry.fetch("fired").size, got.fired.size, label
+      entry.fetch("fired").zip(got.fired).each do |fired, signal|
+        assert_fields fired, signal, %w[signal weight confidence], "#{label} #{group}"
+      end
+    end
+  end
+
+  def assert_device(want, device, label)
+    assert_fields want, device, %w[platform kind os], label
+    assert_part want.fetch("agent"), device.agent, %w[name version], label
+  end
+
+  def assert_network(want, network, label)
+    return assert_nil(network, label) if want.nil?
+
+    assert_fields want, network, %w[ip_network anonymity], label
+    assert_part want.fetch("asn"), network.asn, %w[number name], label
+    assert_part want.fetch("location"), network.location, %w[country_code country_name], label
+  end
+
+  def assert_velocity(want, velocity, label)
+    return assert_nil(velocity, label) if want.nil?
+
+    %w[minutes_5 hours_1 hours_24].each do |window|
+      assert_part want.fetch(window), velocity.public_send(window),
+                  %w[events ip_events distinct_networks distinct_countries], "#{label} #{window}"
+    end
+  end
+
+  def assert_refusal(want, refusal, label)
+    assert_instance_of Fingerly::Refusal, refusal, label
+    assert_equal want, refusal.raw, label
+    assert_fields want, refusal, %w[
+      request_id sdk_key_id project_id reason status retry_after_seconds scope suppressed
+    ], label
+  end
+
+  # An object that is nil exactly when its JSON is null, with these fields.
+  def assert_part(want, part, keys, label)
+    return assert_nil(part, label) if want.nil?
+
+    refute_nil part, label
+    assert_equal want, part.raw, label
+    assert_fields want, part, keys, label
+  end
+
+  def assert_fields(want, object, keys, label)
+    keys.each do |key|
+      assert_value want.fetch(key), object.public_send(key), "#{label} #{key}"
+    end
+  end
+
+  def assert_value(want, got, label)
+    want.nil? ? assert_nil(got, label) : assert_equal(want, got, label)
+  end
+
+  def assert_time(want, got, label)
+    want.nil? ? assert_nil(got, label) : assert_equal(Time.iso8601(want), got, label)
   end
 
   def client(api)
@@ -299,9 +411,19 @@ class ContractTest < Minitest::Test
                          allow_insecure_loopback: true)
   end
 
+  def proxy_post(api)
+    proxy = Fingerly::Proxy.new(proxy_key: PROXY_KEY, path: "/k7x2qm4a", upstream: api.origin,
+                                allow_insecure_loopback: true, logger: Logger.new(File::NULL),
+                                client_ip: ->(_r) { "203.0.113.7" })
+    Rack::MockRequest.new(Rack::Lint.new(proxy))
+                     .post("/k7x2qm4a", input: "{}", "CONTENT_TYPE" => "application/json",
+                                        "HTTP_X_API_KEY" => PUBLIC_KEY,
+                                        "HTTP_ORIGIN" => "https://shop.example")
+  end
+
   # The agent_sightings fixture, read through a real report.
   def agent_sightings_report
-    fixture = named_response("agent_sightings")
+    fixture = Fixtures.response("agent_sightings")
     items = fixture.dig("body", "items").map do
       Fingerly::AgentSightingInput.new(user_agent: "x", client_ip: "203.0.113.7")
     end

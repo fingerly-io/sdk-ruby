@@ -7,7 +7,7 @@ class WebhooksTest < Minitest::Test
   SECRET = "whsec_test"
   TIMESTAMP = "1800000000"
   SIGNED_AT = Time.at(1_800_000_000).utc
-  PAYLOAD = '{"id":"evt_1","type":"identification.completed","data":{}}'
+  PAYLOAD = '{"id":"evt_1","type":"webhook.test","data":{}}'
 
   def test_accepts_a_genuine_delivery
     assert verify(signature: sign(SECRET))
@@ -114,21 +114,33 @@ class WebhooksTest < Minitest::Test
     delivery = Fingerly::Webhooks.parse(PAYLOAD)
 
     assert_equal "evt_1", delivery.id
-    assert_equal "identification.completed", delivery.type
+    assert_equal Fingerly::WebhookEventType::WEBHOOK_TEST, delivery.type
     assert_equal({}, delivery.data)
   end
 
-  # data stays a plain Hash, so project_id is read from it, present or not.
-  def test_keeps_the_project_id_in_data
-    project_id = "0199a963-e400-7000-8000-0000000000a1"
-    with_project = Fingerly::Webhooks.parse(
-      JSON.generate("id" => "evt_2", "type" => "visitor.suspect",
-                    "data" => { "project_id" => project_id })
-    )
-    refused = Fingerly::Webhooks.parse('{"id":"evt_3","type":"identification.refused","data":{}}')
+  # data is typed by the delivery's type.
+  def test_types_the_data_of_each_delivery
+    completed = Fingerly::Webhooks.parse(JSON.generate(Fixtures.body("webhook_completed")))
+    suspect = Fingerly::Webhooks.parse(JSON.generate(Fixtures.body("webhook_suspect")))
+    refused = Fingerly::Webhooks.parse(JSON.generate(Fixtures.body("webhook_refused")))
 
-    assert_equal project_id, with_project.data["project_id"]
-    assert_nil refused.data["project_id"]
+    assert_instance_of Fingerly::EventObject, completed.data
+    assert_instance_of Fingerly::EventObject, suspect.data
+    assert_equal Fingerly::SuspectLevel::HIGH, suspect.data.risk.level
+    assert_instance_of Fingerly::Refusal, refused.data
+    refute_nil refused.data.project_id
+  end
+
+  # A type this gem does not know keeps its data as the plain Hash.
+  def test_keeps_the_data_of_another_type_as_it_arrived
+    billing = Fingerly::Webhooks.parse(
+      JSON.generate("id" => "evt_2", "type" => Fingerly::WebhookEventType::BILLING_STATUS_CHANGED,
+                    "data" => { "current_status" => Fingerly::BillingStatus::ACTIVE })
+    )
+    later = Fingerly::Webhooks.parse('{"id":"evt_3","type":"a.type_added_later","data":{"a":1}}')
+
+    assert_equal Fingerly::BillingStatus::ACTIVE, billing.data["current_status"]
+    assert_equal({ "a" => 1 }, later.data)
   end
 
   def test_refuses_to_parse_something_that_is_not_an_envelope

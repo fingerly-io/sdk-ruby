@@ -336,8 +336,15 @@ module Fingerly
 
     # Fetches one event by request id.
     #
+    #   read = fingerly.events.get(request_id)
+    #   read.event.visitor.id
+    #   read.event.risk&.score
+    #
     # @param request_id [String] the +request_id+ returned by identification
-    # @return [Event]
+    # @return [EventRead] the event object, and what the archive and the
+    #   consume route add beside it
+    # @raise [Error] if the answer is not an event read of the documented
+    #   shape
     # @raise [APIError] on any non-2xx response. +404 event_pending+
     #   ({APIError#pending?}) means the event was accepted and is still being
     #   recorded: retry after {APIError#retry_after} seconds.
@@ -345,7 +352,7 @@ module Fingerly
     #   past retention.
     # @raise [TimeoutError] if the request exceeds the client timeout
     def get(request_id)
-      Event.new(@client.get("/events/#{Events.segment(request_id)}"))
+      EventRead.new(@client.get("/events/#{Events.segment(request_id)}"))
     end
 
     # Lists events within the retention window, newest first.
@@ -370,7 +377,9 @@ module Fingerly
     # @param ai_purpose [String, nil] restricts it to AI agents with one
     #   purpose, such as +user_fetch+; see {AiPurpose}. The server rejects a
     #   purpose it does not know.
-    # @return [EventPage]
+    # @return [EventList]
+    # @raise [Error] if the answer is not an event list of the documented
+    #   shape
     # @raise [APIError] on any non-2xx response
     def list(from: nil, to: nil, page: nil, limit: nil, visitor: nil, level: nil,
              kind: nil, ai_agent: nil, ai_provider: nil, ai_purpose: nil)
@@ -388,7 +397,7 @@ module Fingerly
       }.compact
 
       suffix = query.empty? ? "" : "?#{URI.encode_www_form(query)}"
-      EventPage.new(@client.get("/events#{suffix}"))
+      EventList.new(@client.get("/events#{suffix}"))
     end
 
     # The age past which {#verify} answers +too_old+, in seconds.
@@ -416,8 +425,8 @@ module Fingerly
     # The checks run in this order and stop at the first failure, which
     # becomes {EventVerification#reason}: +not_found+, +too_old+ (older than
     # +max_age_seconds+, or with no readable +occurred_at+), +tag_mismatch+
-    # (only when +tag+ is given), +unidentifiable+ (empty +visitor_id+),
-    # +unscored+ (no +suspect_score+), then +already_consumed+ from the
+    # (only when +tag+ is given), +unidentifiable+ (+visitor.identifiable+ is
+    # false), +unscored+ (+risk+ is nil), then +already_consumed+ from the
     # consume, which runs last and only when everything else passed. The score
     # itself is never judged: that policy is the caller's.
     #
@@ -445,7 +454,7 @@ module Fingerly
         return EventVerification.new(reason: EventVerification::NOT_FOUND, event: nil)
       end
 
-      event = Event.new(payload, lenient_time: true)
+      event = EventRead.new(payload, lenient_time: true).event
       reason = Events.failed_check(event, max_age_seconds, tag)
       return EventVerification.new(reason: reason || "", event: event) if reason || !consume
 
@@ -488,7 +497,7 @@ module Fingerly
       end
 
       return EventVerification::TAG_MISMATCH if tag && (event.tag || "") != tag
-      return EventVerification::UNIDENTIFIABLE if event.visitor_id.nil? || event.visitor_id.empty?
+      return EventVerification::UNIDENTIFIABLE unless event.visitor.identifiable?
       return EventVerification::UNSCORED unless event.scored?
 
       nil

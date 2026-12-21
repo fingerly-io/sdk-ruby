@@ -4,7 +4,7 @@ require "test_helper"
 
 # The process-wide idle pool behind every client and proxy.
 class PoolTest < Minitest::Test
-  EVENT_JSON = '{"request_id":"r1","visitor_id":"v1","occurred_at":"2026-01-02T03:04:05Z"}'
+  EVENT_JSON = Fixtures.event_read_json
   KEY = [:pool_test, Object.new.object_id].freeze
 
   def teardown

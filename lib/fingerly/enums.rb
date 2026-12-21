@@ -9,12 +9,12 @@
 #
 # Each module's +ALL+ is a frozen array of its values, in the order listed.
 module Fingerly
-  # Identifiers a trigger's +signal+ (and +group+) can hold.
+  # Signal and signal group identifiers.
   #
-  # Every trigger carries the detector, such as +vpn_public+, in +signal+ and
-  # the group it was scored under, such as +vpn+, in +group+; the keys of
-  # {Checks} are groups too. Many groups share their detector's name (such as
-  # +device_farm+), so each identifier is here once.
+  # A fired signal names its detector, such as +vpn_public+, in
+  # {EventFiredSignal#signal}; the keys of {EventSignals} are groups, such as
+  # +vpn+. Many groups share their detector's name (such as +device_farm+), so
+  # each identifier is here once.
   #
   # Inside +module Fingerly+, this constant shadows Ruby's own +::Signal+.
   module Signal
@@ -71,7 +71,7 @@ module Fingerly
     APP_CLONER = "app_cloner"
     JAILBREAK = "jailbreak"
     SIMULATOR = "simulator"
-    FRIDA = "frida"
+    INSTRUMENTATION = "instrumentation"
     MITM_ATTACK = "mitm_attack"
     ACTIVE_CALL = "active_call"
     ATTESTATION_MISSING = "attestation_missing"
@@ -100,7 +100,7 @@ module Fingerly
     JAILBROKEN_DEVICE = "jailbroken_device"
     ROOTED_DEVICE = "rooted_device"
     CLONED_APP = "cloned_app"
-    FRIDA_DETECTED = "frida_detected"
+    INSTRUMENTATION_DETECTED = "instrumentation_detected"
     BROWSER_TAMPERING = "browser_tampering"
     BOT = "bot"
     INCOGNITO_MODE = "incognito_mode"
@@ -115,18 +115,18 @@ module Fingerly
       AUTOMATION, FETCH_METADATA_MISSING, WEB_TICKET_MISSING, WEB_TICKET_INVALID,
       ANTIDETECT_BROWSER, VIRTUAL_MACHINE, FINGERPRINT_SUPPRESSED, IDENTITY_OBFUSCATED,
       PRIVACY_SETTINGS, EMBEDDED_WEB_VIEW, REMOTE_CONTROL, EMULATOR, ROOT_APPS,
-      BOOTLOADER_UNLOCKED, APP_CLONER, JAILBREAK, SIMULATOR, FRIDA, MITM_ATTACK, ACTIVE_CALL,
+      BOOTLOADER_UNLOCKED, APP_CLONER, JAILBREAK, SIMULATOR, INSTRUMENTATION, MITM_ATTACK,
+      ACTIVE_CALL,
       ATTESTATION_MISSING, ATTESTATION_DOWNGRADE, REPEATED_REINSTALL, DEVICE_ACTIVITY_HIGH,
       DEVICE_ACTIVITY_VERY_HIGH, PLAY_DEVICE_INTEGRITY_FAILED, PLAY_APP_UNRECOGNIZED,
       ATTESTATION_FAILED, REPORT_INCOMPLETE, PROBE_ERRORS, CUSTOM_ROOT_CA, SECONDARY_USER_PROFILE,
       PRIVATE_PROFILE, DATACENTER_PROXY, VPN, IP_BLOCKLIST, IP_REPUTATION, NETWORK_ANOMALY,
       LOCATION_SPOOFING, IOS_SIMULATOR, ANDROID_EMULATOR, JAILBROKEN_DEVICE, ROOTED_DEVICE,
-      CLONED_APP, FRIDA_DETECTED, BROWSER_TAMPERING, BOT, INCOGNITO_MODE
+      CLONED_APP, INSTRUMENTATION_DETECTED, BROWSER_TAMPERING, BOT, INCOGNITO_MODE
     ].freeze
   end
 
-  # An event's +suspect_level+, and the +level+ of identification webhooks:
-  # the score, banded.
+  # An event's score, banded: {EventRisk#level}.
   module SuspectLevel
     LOW = "low"
     MEDIUM = "medium"
@@ -135,7 +135,8 @@ module Fingerly
     ALL = [LOW, MEDIUM, HIGH].freeze
   end
 
-  # How sure a detection is: {EventTrigger#confidence} and {Check#confidence}.
+  # How sure a detection is: {EventFiredSignal#confidence} and
+  # {EventSignalGroup#confidence}.
   module Confidence
     LOW = "low"
     MEDIUM = "medium"
@@ -144,7 +145,8 @@ module Fingerly
     ALL = [LOW, MEDIUM, HIGH].freeze
   end
 
-  # What one group's check answered on an event: {Check#result}. +NOT_FOUND+
+  # What one signal group answered on an event: {EventSignalGroup#result}.
+  # +NOT_FOUND+
   # means checked and not found; it does not mean proven absent.
   module CheckResult
     FOUND = "found"
@@ -154,8 +156,8 @@ module Fingerly
     ALL = [FOUND, NOT_FOUND, NOT_CHECKED].freeze
   end
 
-  # Why a group was not checked on an event: {Check#reason}, set only when the
-  # result is {CheckResult::NOT_CHECKED}. The API can add reasons, so keep an
+  # Why a group was not checked on an event: {EventSignalGroup#reason}, set
+  # only when the result is {CheckResult::NOT_CHECKED}. The API can add reasons, so keep an
   # +else+ branch.
   module CheckReason
     # The check needs the visitor's request history, and none could be read.
@@ -275,7 +277,30 @@ module Fingerly
     ALL = [PENDING, ENRICHED, UNAVAILABLE].freeze
   end
 
-  # The environment an event was recorded in: {Event}'s +environment+.
+  # Why an event is {EventState::UNAVAILABLE}: {EventObject#state_reason}, nil
+  # when the event is enriched. The API can add reasons, so keep an +else+
+  # branch.
+  module StateReason
+    # No IP database is configured.
+    NO_IP_DATABASE = "no-ip-database"
+    # The client's address could not be used for a lookup.
+    CLIENT_ADDRESS_UNUSABLE = "client-address-unusable"
+    # The IP database was not loaded yet.
+    IP_DATABASE_NOT_LOADED = "ip-database-not-loaded"
+    # The address's record in the IP database could not be read.
+    IP_DATABASE_RECORD_UNREADABLE = "ip-database-record-unreadable"
+    # No lookup is configured for this deployment.
+    NO_ENRICHER_CONFIGURED = "no-enricher-configured"
+    # Any other reason.
+    UNKNOWN = "unknown"
+
+    ALL = [
+      NO_IP_DATABASE, CLIENT_ADDRESS_UNUSABLE, IP_DATABASE_NOT_LOADED,
+      IP_DATABASE_RECORD_UNREADABLE, NO_ENRICHER_CONFIGURED, UNKNOWN
+    ].freeze
+  end
+
+  # The environment an event was recorded in: {EventObject#environment}.
   module Environment
     PRODUCTION = "production"
     STAGING = "staging"
@@ -284,8 +309,8 @@ module Fingerly
     ALL = [PRODUCTION, STAGING, DEVELOPMENT].freeze
   end
 
-  # The scoring profile an event was scored under: {Event}'s +platform+.
-  # +sdk_platform+ is what the SDK called itself and is not limited to these.
+  # The scoring profile an event was scored under: {EventDevice#platform}.
+  # {EventSdk#platform} is what the SDK called itself and is not limited to these.
   module Platform
     WEB = "web"
     ANDROID = "android"
@@ -294,19 +319,21 @@ module Fingerly
     ALL = [WEB, ANDROID, IOS].freeze
   end
 
-  # The anonymity network an event's address belongs to: {Event}'s
-  # +anonymity_network+, nil on an ordinary connection.
-  module AnonymityNetwork
+  # The kind of anonymizing network an event's address belongs to:
+  # {EventNetwork#anonymity}. +NONE+ is an ordinary address; the field is nil
+  # when the address could not be classified.
+  module Anonymity
     TOR = "tor"
     RELAY = "relay"
     VPN = "vpn"
     PROXY = "proxy"
     HOSTING = "hosting"
+    NONE = "none"
 
-    ALL = [TOR, RELAY, VPN, PROXY, HOSTING].freeze
+    ALL = [TOR, RELAY, VPN, PROXY, HOSTING, NONE].freeze
   end
 
-  # What the fingerprint was taken on: {Event}'s +device_kind+.
+  # What the fingerprint was taken on: {EventDevice#kind}.
   module DeviceKind
     DESKTOP = "desktop"
     MOBILE = "mobile"
@@ -316,7 +343,8 @@ module Fingerly
     ALL = [DESKTOP, MOBILE, TABLET, SERVER].freeze
   end
 
-  # What is behind a submission: {Event}'s and {AgentSighting}'s +visitor_kind+.
+  # What is behind a submission: {EventVisitor#kind} and
+  # {AgentSighting#visitor_kind}.
   module VisitorKind
     HUMAN = "human"
     AI_BOT = "ai_bot"
@@ -525,7 +553,7 @@ module Fingerly
     ALL = [PASS, FAIL, NOT_ATTEMPTED].freeze
   end
 
-  # The browsers {Event}'s +agent+ can name. That field also names apps,
+  # The browsers {EventDeviceAgent#name} can name. That field also names apps,
   # crawlers, AI agents and tools, so it is not a closed set: compare with
   # these and let any other value through.
   module Browser
@@ -559,7 +587,7 @@ module Fingerly
     ].freeze
   end
 
-  # The operating systems {Event}'s +os+ can name, without a release.
+  # The operating systems {EventDevice#os} can name, without a release.
   module OperatingSystem
     # Android.
     ANDROID = "Android"
@@ -577,8 +605,8 @@ module Fingerly
     ALL = [ANDROID, CHROMEOS, IOS, LINUX, MACOS, WINDOWS].freeze
   end
 
-  # The SDKs {Event}'s +sdk_platform+ can name. It is finer than the scoring
-  # profile in +platform+: a Flutter app on iOS is scored as iOS.
+  # The SDKs {EventSdk#platform} can name. It is finer than the scoring
+  # profile in {EventDevice#platform}: a Flutter app on iOS is scored as iOS.
   module SdkPlatform
     # The browser SDK, and the framework packages built on it.
     WEB = "web"
