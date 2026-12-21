@@ -72,6 +72,29 @@ class DecodingTest < Minitest::Test
     end
   end
 
+  # The event object always sends id and provider, null for an agent that did
+  # not name itself, so a missing key is an error there; the agent sightings
+  # answer may leave them out.
+  def test_an_event_ai_agent_requires_its_id_and_provider_keys
+    %w[id provider].each do |key|
+      event = Fixtures.event
+      event["visitor"] = event["visitor"].merge("kind" => "ai_bot", "ai" => AI.except(key))
+      error = assert_raises(Fingerly::Error, key) { Fingerly::EventObject.new(event) }
+
+      assert_equal "Fingerly API returned an event's AI agent without #{key}", error.message
+      assert_nil Fingerly::AiAgent.new(AI.except(key)).public_send(key)
+    end
+
+    event = Fixtures.event
+    undeclared = AI.merge("id" => nil, "provider" => nil, "declared" => false)
+    event["visitor"] = event["visitor"].merge("kind" => "ai_bot", "ai" => undeclared)
+    ai = Fingerly::EventObject.new(event).visitor.ai
+
+    assert_nil ai.id
+    assert_nil ai.provider
+    refute_predicate ai, :declared?
+  end
+
   # One unusable item is that request's answer, unknown; the others still
   # read. Only a body that is not an answer at all is an error.
   def test_a_sighting_whose_ai_lacks_its_verification_reads_as_unknown

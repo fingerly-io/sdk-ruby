@@ -77,22 +77,25 @@ module Fingerly
 
     # The +ai+ object of an answer, or nil when the answer has none.
     #
+    # @param strict [Boolean] requires the +id+ and +provider+ keys, +null+ or
+    #   not, as the event object always sends them; the agent sightings answer
+    #   leaves them out for an agent that did not name itself
     # @api private
     # @raise [Error] if it is present but not an AI agent of the documented
     #   shape
-    def self.from(value)
+    def self.from(value, strict: false)
       return nil if value.nil?
-      return new(value) if value.is_a?(Hash)
+      return new(value, strict: strict) if value.is_a?(Hash)
 
       raise Error, "Fingerly API returned an AI agent that is not an object"
     end
 
     # @api private
     # @raise [Error] if a field is missing or of another type
-    def initialize(payload)
-      @id = Models.optional_string(payload, "id", "AI agent")
+    def initialize(payload, strict: false)
+      @id = AiAgent.claim(payload, "id", strict)
       @name = Models.required_string(payload, "name", "AI agent")
-      @provider = Models.optional_string(payload, "provider", "AI agent")
+      @provider = AiAgent.claim(payload, "provider", strict)
       @provider_name = Models.required_string(payload, "provider_name", "AI agent")
       @purpose = Models.required_string(payload, "purpose", "AI agent")
       @runtime = Models.required_string(payload, "runtime", "AI agent")
@@ -112,6 +115,15 @@ module Fingerly
     end
 
     def declared? = declared
+
+    # +id+ or +provider+: a string, or nil; with +strict+ the key must be sent.
+    #
+    # @api private
+    def self.claim(payload, name, strict)
+      return Models.string_field(payload, name, "an event's AI agent", null: true) if strict
+
+      Models.optional_string(payload, name, "AI agent")
+    end
 
     def inspect
       "#<Fingerly::AiAgent id=#{id.inspect} provider=#{provider.inspect} " \

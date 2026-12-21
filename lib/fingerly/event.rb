@@ -86,7 +86,7 @@ module Fingerly
       @confidence = Models.integer_field(payload, "confidence", WHAT)
       @first_seen_at = Models.time_field(payload, "first_seen_at", WHAT, null: true)
       @last_seen_at = Models.time_field(payload, "last_seen_at", WHAT, null: true)
-      @ai = AiAgent.from(Models.field(payload, "ai", WHAT))
+      @ai = AiAgent.from(Models.field(payload, "ai", WHAT), strict: true)
       freeze
     end
 

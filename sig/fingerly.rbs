@@ -491,8 +491,9 @@ module Fingerly
     attr_reader declared: bool
     attr_reader verification: AiVerification
 
-    def self.from: (untyped) -> AiAgent?
-    def initialize: (Hash[String, untyped]) -> void
+    def self.from: (untyped, ?strict: bool) -> AiAgent?
+    def self.claim: (Hash[String, untyped], String, bool) -> String?
+    def initialize: (Hash[String, untyped], ?strict: bool) -> void
     def declared?: () -> bool
   end
 
