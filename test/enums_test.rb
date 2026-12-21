@@ -183,6 +183,7 @@ class EnumsTest < Minitest::Test
     assert_equal Fingerly::OperatingSystem::ALL, enum.call("EventDevice", "os")
     assert_equal Fingerly::SuspectLevel::ALL, enum.call("EventRisk", "level")
     assert_empty enum.call("EventFiredSignal", "signal") - Fingerly::Signal::ALL
+    assert_equal Fingerly::RefusalReason::ALL.sort, enum.call("Refusal", "reason").sort
   end
 
   def test_an_unknown_value_arrives_unchanged
